@@ -429,11 +429,11 @@ S["lake"] = [
     {"wait": 1.0}, {"turn": "mordred", "dir": "down"},
     say("mordred", "Fine. You want a war, sword? Then you chose the right hand."),
     {"wait": 1.0}, {"fade": "out", "t": 2.0}, {"hide": "mordred"},
-    {"place": "player", "at": [5, 6], "dir": "down"}, {"give": "player", "item": "blade"}, {"cam": "player"}, {"set": "lake_done"},
-    {"fade": "in", "t": 1.2},
+    {"set": "lake_done"}, {"map": "britannia", "at": [24, 17], "dir": "down"}, {"give": "player", "item": "blade"}, {"cam": "player"},
+    {"fade": "in", "t": 1.2}, {"loc": "Cliffs of Gogmagog"},
     say("player", "Merlin's off with his books again. And I've a sword the whole country will want to see."),
     say("player", "Hollin kept the old banner flying for sixteen years. They should see it first."),
-    {"hint": "Take the goat path off the shore, then the road south to Hollin."}, {"save": True},
+    {"hint": "Take the road south to Hollin."}, {"save": True},
 ]
 S["lake_out"] = [{"fade": "out", "t": 0.6}, {"map": "britannia", "at": [24, 17], "dir": "down"}, {"give": "player", "item": "blade"},
                  {"fade": "in", "t": 0.8}, {"loc": "Cliffs of Gogmagog"}]

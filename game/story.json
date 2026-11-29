@@ -4426,10 +4426,13 @@
     "hide": "mordred"
    },
    {
-    "place": "player",
+    "set": "lake_done"
+   },
+   {
+    "map": "britannia",
     "at": [
-     5,
-     6
+     24,
+     17
     ],
     "dir": "down"
    },
@@ -4441,11 +4444,11 @@
     "cam": "player"
    },
    {
-    "set": "lake_done"
-   },
-   {
     "fade": "in",
     "t": 1.2
+   },
+   {
+    "loc": "Cliffs of Gogmagog"
    },
    {
     "say": "player",
@@ -4456,7 +4459,7 @@
     "text": "Hollin kept the old banner flying for sixteen years. They should see it first."
    },
    {
-    "hint": "Take the goat path off the shore, then the road south to Hollin."
+    "hint": "Take the road south to Hollin."
    },
    {
     "save": true

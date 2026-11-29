@@ -116,7 +116,10 @@ var mbeat := 0.0            # music clock, in beats, at the mixer's write head
 var calib := 0.0            # extra audio delay in seconds, from the sync screen
 var cal_taps: Array = []
 var vis := 0.0              # tap-to-screen delay (input + display), from the visual sync step
-var cal_phase := 0          # sync screen: 0 = tap to sound, 1 = tap to flash
+var cal_phase := 0          # sync screen: 0 = tap to sound, 1 = nudge the picture onto the sound
+const EARLY_BTN := Rect2(40, 900, 300, 100)
+const LATE_BTN := Rect2(380, 900, 300, 100)
+const DONE_BTN := Rect2(210, 1040, 300, 90)
 var calibrated := false     # once synced, calib is the WHOLE audio delay
 const SYNC_BTN := Rect2(160, 860, 400, 90)
 var step := 0               # absolute 16th-note count
@@ -672,7 +675,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	var p: Vector2 = event.position - origin()
 
 	if state == S.CALIB:
-		calib_tap()
+		if cal_phase == 0:
+			calib_tap()
+		elif EARLY_BTN.has_point(p):
+			vis = maxf(vis - 0.01, -0.1)  # ring lands before the kick: draw it later
+		elif LATE_BTN.has_point(p):
+			vis = minf(vis + 0.01, 0.3)
+		elif DONE_BTN.has_point(p):
+			save_sync()
 		return
 	if state in [S.INTRO, S.WIN, S.LOSE] and SYNC_BTN.has_point(p):
 		state = S.CALIB
@@ -741,7 +751,7 @@ func speed() -> float:
 
 
 func calib_tap() -> void:
-	var b := touch_b if cal_phase == 0 else touch_b + audio_lat() * BPM / 60.0 * speed()  # flash runs on the raw clock
+	var b := touch_b
 	var off := (b - roundf(b)) * 60.0 / BPM / speed()  # seconds; + means you tapped after the heard kick
 	cal_taps.append(off)
 	if cal_taps.size() < CAL_N:
@@ -750,17 +760,17 @@ func calib_tap() -> void:
 	v.sort()
 	var med: float = (v[v.size() / 2 - 1] + v[v.size() / 2]) / 2.0
 	cal_taps.clear()
-	if cal_phase == 0:
-		calib = clampf(audio_lat() + med, -0.1, 0.6)
-		calibrated = true
-		cal_phase = 1
-		return
-	vis = clampf(med, -0.05, 0.3)
+	calib = clampf(audio_lat() + med, -0.1, 0.6)
+	calibrated = true
+	cal_phase = 1
+
+
+func save_sync() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("audio", "lat2", calib)
 	cf.set_value("audio", "vis", vis)
 	cf.save("user://sync.cfg")
-	add_float("Synced: sound %d / touch %d ms" % [int(calib * 1000), int(vis * 1000)], Vector2(360, 760), Color(0.6, 1, 0.7))
+	add_float("Synced: sound %d / picture %+d ms" % [int(calib * 1000), int(vis * 1000)], Vector2(360, 760), Color(0.6, 1, 0.7))
 	state = S.INTRO
 
 
@@ -848,7 +858,7 @@ func seq() -> void:
 		return
 	var s16 := step % 16
 	if state == S.CALIB:
-		if s16 % 4 == 0 and cal_phase == 0:
+		if s16 % 4 == 0:
 			note("kick")
 		return
 	var root: int = CHORDS[(step / 16) % 4]
@@ -1184,7 +1194,10 @@ func _draw() -> void:
 		S.INTRO:
 			msg = "8 BLADES\nbattle prototype\n\nTap to start"
 		S.CALIB:
-			msg = ("Sync 1/2: sound\n\nListen, then tap along\nwith the kick drum" if cal_phase == 0 else "Sync 2/2: touch\n\nTap exactly when\nthe circle flashes") + "\n\n%d / %d%s" % [cal_taps.size(), CAL_N, ("   (%+d ms)" % int(cal_taps[-1] * 1000)) if cal_taps.size() > 0 else ""]
+			if cal_phase == 0:
+				msg = "Sync 1/2: sound\n\nListen, then tap along\nwith the kick drum\n\n%d / %d%s" % [cal_taps.size(), CAL_N, ("   (%+d ms)" % int(cal_taps[-1] * 1000)) if cal_taps.size() > 0 else ""]
+			else:
+				msg = "Sync 2/2: picture\n\nDoes the ring close\nbefore or after the kick?\n\npicture %+d ms" % int(vis * 1000)
 		S.WIN:
 			if foe < ENEMIES.size() - 1:
 				msg = "%s defeated!\n\nTap for the next foe" % ENEMIES[foe].name
@@ -1196,10 +1209,17 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.7))
 		var lines := msg.split("\n")
 		if state == S.CALIB and cal_phase == 1:
-			var raw := mbeat - queued() * BPM / 60.0 * speed()
-			draw_circle(Vector2(360, 330), 90, Color(1, 1, 1, maxf(0.0, 1.0 - fposmod(raw, 1.0) * 5.0)))
+			var f := fposmod(vb(), 1.0)
+			draw_circle(Vector2(360, 300), 80, Color(1, 1, 1, maxf(0.0, 1.0 - f * 5.0)))
+			draw_arc(Vector2(360, 300), 80, 0, TAU, 64, Color(1, 1, 1, 0.5), 3)
+			draw_arc(Vector2(360, 300), 80 + 110 * (1.0 - f), 0, TAU, 64, Color(1, 0.8, 0.3), 6)
 		for i in lines.size():
 			txt(lines[i], Vector2(360, 520 + i * 56), 44 if i == 0 else 30, Color(1, 1, 1))
+		if state == S.CALIB and cal_phase == 1:
+			for b in [[EARLY_BTN, "Before kick"], [LATE_BTN, "After kick"], [DONE_BTN, "Done"]]:
+				draw_rect(b[0], Color(0.2, 0.22, 0.3))
+				draw_rect(b[0], Color(0.6, 0.65, 0.8), false, 3)
+				txt(b[1], b[0].get_center() + Vector2(0, 10), 30, Color(1, 1, 1))
 		if state in [S.INTRO, S.WIN, S.LOSE]:
 			draw_rect(SYNC_BTN, Color(0.2, 0.22, 0.3))
 			draw_rect(SYNC_BTN, Color(0.6, 0.65, 0.8), false, 3)

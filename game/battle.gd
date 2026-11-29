@@ -15,7 +15,7 @@ const R_TARGET := 100.0
 const LANE_PX := 140.0   # lane notes travel this far per beat
 
 # Enemy
-const P_MAX := 100
+var P_MAX := 100   # raised by Vitality from the player tree
 const E_MAX := 260
 const SHIELD_MAX := 4
 const SWIPE_DIST := 40.0
@@ -60,6 +60,8 @@ const ENEMIES := [
 		"atk": {"ghost": 25, "hold": 20, "feint": 20, "delay": 20, "unblock": 15}},
 ]
 const ARENA := 3   # free-play foes (the rest are story fights)
+# Resonance each foe drops (design doc tiers: regular 40, tough 80, elite 300, mini boss 3,000, chapter boss 9,000).
+const RES := [3000, 3000, 3000, 40, 40, 80, 300, 3000, 0, 0, 9000, 80, 40, 3000]
 const DUMMY := {"name": "Training Dummy", "hp": 999, "col": Color(0.35, 0.28, 0.2), "boss": false, "atk": {"strike": 1}}
 # Tutorial steps: [counted action, goal, instruction]
 const TUT := [
@@ -109,6 +111,15 @@ var shields := SHIELD_MAX
 var weak := ["wind"]
 var cap_dry := 0          # Redcap: clean enemy turns dry his cap (more damage taken)
 var turn_hit := false
+var hits_taken := 0         # hits taken this enemy turn
+var was_hit := false        # hit during the last enemy turn (Grudge)
+var clean_turn := false     # dodged everything last enemy turn (Read the blade)
+var first_hit := true       # first player hit of this turn
+var chain_used := {}        # blades used in this 4-hit chain (Eightfold)
+var rallied := false
+var got_res := -1
+var bounty := 0             # extra Resonance from Bounty this fight           # Resonance from this win (-1 = not yet awarded)
+var ST := [0, 0, 0, 0, 0, 0, 0, 0]   # player tree stats (PTree.STATS order)
 var broken_turns := 0
 var strikes: Array = []     # enemy turn: {b, kind, fake, done, locked, ann}
 var lunge := 0.0            # enemy lunge pose timer
@@ -224,6 +235,9 @@ func _ready() -> void:
 			calibrated = true
 		tut_done = cf.get_value("game", "tut", false)
 	from_world = Game.foe != -2
+	ST = PTree.stats()
+	P_MAX = int(round(100.0 * (1.0 + 0.05 * ST[2])))
+	p_hp = P_MAX
 	if from_world:
 		# Story fights: only the blades Arthur has earned (each one's story flag is its lowercase name)
 		blades = DEMO_BLADES.filter(func(b): return Game.flags.has(String(b.name).to_lower()))
@@ -285,6 +299,18 @@ func end_tut() -> void:
 	reset()
 
 
+func fall() -> void:
+	# Lost to a roaming foe: Resonance drops where Arthur fell, he wakes at his last campfire and foes return.
+	var at := Vector2i(-1, -1)
+	if Game.npc_pos.has("player"):
+		at = Game.npc_pos.player[0]
+	PTree.die(Game.map, at)
+	Game.npc_pos = {}
+	Game.defeated = {}
+	Game.save()
+	back_to_world()
+
+
 func back_to_world() -> void:
 	Game.foe = -2
 	get_tree().change_scene_to_file("res://world.tscn")
@@ -312,9 +338,14 @@ func start_fight() -> void:
 	cap_dry = 0
 	e_max = fd().hp
 	e_hp = e_max
-	shields = SHIELD_MAX
+	shields = smax()
 	new_weak()
 	broken_turns = 0
+	rallied = false
+	got_res = -1
+	bounty = 0
+	was_hit = false
+	clean_turn = false
 	heat = [0, 0, 0]
 	burn = 0
 	stun_next = false
@@ -346,6 +377,10 @@ func start_player_turn() -> void:
 			return
 	hit = 0
 	last_blade = -1
+	first_hit = true
+	chain_used = {}
+	if PTree.skill("Deep breath") and tut < 0:
+		heal(3)
 	pending = false
 	state = S.P_GAP
 	target = ceilf(hb()) + 1.0  # first ring lands on the next full beat after a lead-in
@@ -355,7 +390,7 @@ func end_player_turn() -> void:
 	if broken_turns > 0:
 		broken_turns -= 1
 		if broken_turns == 0:
-			shields = SHIELD_MAX
+			shields = smax()
 			new_weak()
 			add_float("Recovered", ENEMY_POS + Vector2(0, 150), Color(0.8, 0.8, 0.9))
 	if stun_next:
@@ -395,6 +430,7 @@ func plan_enemy_turn() -> void:
 	strikes.clear()
 	parried = 0
 	turn_hit = false
+	hits_taken = 0
 	if fd().boss and not enraged and e_hp < e_max * 0.3:
 		enraged = true  # bosses only: faster, denser attacks
 		shake = 12.0
@@ -537,7 +573,7 @@ func tap_attack(tt: float, act := "") -> void:
 	if d <= PERFECT:
 		q = 1.5
 		label = "PERFECT"
-	elif d <= GOOD:
+	elif d <= GOOD * (1.1 if PTree.skill("Light feet") else 1.0):
 		q = 1.0
 		label = "Good"
 	else:
@@ -552,10 +588,29 @@ func tap_attack(tt: float, act := "") -> void:
 	var b: Dictionary = blades[blade]
 	var mult := q
 	if hit == 3:
-		mult *= 1.5  # heavy last hit
-	var combo_chip := 0
-	if last_blade != -1 and last_blade != blade:
+		mult *= 1.5 * (1.0 + 0.04 * ST[0]) * (1.15 if PTree.skill("Heavy hand") else 1.0)  # heavy last hit
+	else:
+		mult *= 1.0 + 0.02 * ST[7]
+	if first_hit and was_hit and PTree.skill("Grudge"):
+		mult *= 1.2
+	if first_hit and clean_turn and PTree.skill("Read the blade"):
 		mult *= 1.3
+	first_hit = false
+	var combo_chip := 0
+	var tree_chip := 0
+	if act == "recall":
+		mult *= (1.4 if PTree.skill("Hard return") else 1.0) * (1.15 if PTree.skill("Third blade") else 1.0)
+		tree_chip += 1 if PTree.skill("Blade dash") else 0
+		if PTree.skill("Catch your breath"):
+			heal(5)
+	elif act == "throw":
+		mult *= (1.2 if PTree.skill("Short leash") else 1.0) * (1.25 if PTree.skill("Long arm") else 1.0)
+		tree_chip += (1 if PTree.skill("Rending throw") else 0) + (1 if PTree.skill("Second blade") else 0)
+	if last_blade != -1 and last_blade != blade:
+		mult *= 1.3 * (1.0 + 0.015 * ST[6]) * (1.15 if PTree.skill("Quick hands") else 1.0)
+		tree_chip += 1 if PTree.skill("Hand-off") else 0
+		if PTree.skill("Cutting path"):
+			heal(2)
 		var pair: Array = [blades[last_blade].el, b.el]
 		pair.sort()
 		var cname: String = COMBOS[pair[0] + "+" + pair[1]]
@@ -576,7 +631,21 @@ func tap_attack(tt: float, act := "") -> void:
 	if throw:
 		mult *= 1.3
 	if broken_turns > 0:
-		mult *= 2.0
+		mult *= 2.0 * (1.25 if PTree.skill("Crushing blow") else 1.0)
+	var quake := hit == 3 and label == "PERFECT" and PTree.skill("Earthshaker")
+	if quake:
+		mult *= 1.5
+		tree_chip += 1
+		add_float("Earthshaker!", ENEMY_POS + Vector2(0, 60), Color(0.9, 0.75, 0.5))
+	if hit == 3 and label == "PERFECT" and tut < 0:
+		if PTree.skill("Mend"):
+			heal(int(P_MAX * 0.05))
+		if PTree.skill("Overflow"):
+			streak += 1
+		if PTree.skill("Bounty") and from_world and foe < RES.size():
+			bounty += int(RES[foe] * 0.03)
+	if label == "PERFECT" and PTree.skill("Momentum") and tut < 0:
+		heal(1)
 	tut_count("hit")
 	if hit == 3:
 		tut_count("chain")
@@ -598,14 +667,16 @@ func tap_attack(tt: float, act := "") -> void:
 		chip = 2 if label == "PERFECT" else 1
 	elif weak.is_empty() and label == "PERFECT":
 		chip = 1
-	chip += combo_chip
+	chip += combo_chip + tree_chip
 	if throw:
 		chip += 1  # thrown / ripped-out blades pierce
 	if broken_turns == 0 and chip > 0:
 		shields -= chip
 		if shields <= 0:
 			shields = 0
-			broken_turns = 2
+			broken_turns = 3 if PTree.skill("Echo") else 2
+			if PTree.skill("Spoils of war"):
+				heal(int(P_MAX * 0.1))
 			shake = 14.0
 			hitstop = 0.18
 			play("clang", 0.8)
@@ -616,12 +687,26 @@ func tap_attack(tt: float, act := "") -> void:
 	for i in heat.size():
 		heat[i] = mini(heat[i] + 1, HEAT_MAX) if i == blade else maxi(heat[i] - 1, 0)
 	last_blade = blade
+	chain_used[blade] = true
 	hit += 1
+	if hit >= 4 and blades.size() >= 2 and chain_used.size() >= blades.size() and PTree.skill("Eightfold") and e_hp > 0:
+		e_hp -= 30
+		burst(ENEMY_POS, Color(1, 0.9, 0.6), 30)
+		add_float("EIGHTFOLD  30", ENEMY_POS + Vector2(0, 80), Color(1, 0.9, 0.6))
 	if e_hp <= 0:
 		e_hp = 0
 		state = S.WIN
 		t = 0.0
 	elif throw:
+		if act == "throw" and PTree.skill("Storm of Blades"):
+			var d2 := int(round(dmg * 0.5))
+			e_hp -= d2
+			add_float("Storm  %d" % d2, ENEMY_POS + Vector2(40, -110), b.col)
+			if e_hp <= 0:
+				e_hp = 0
+				state = S.WIN
+				t = 0.0
+				return
 		fly_out = act == "throw"
 		if fly_out:
 			thrown = blade
@@ -638,6 +723,33 @@ func tap_attack(tt: float, act := "") -> void:
 		target += 1.0
 
 
+func smax() -> int:
+	return maxi(SHIELD_MAX - 1, 3) if PTree.skill("Breaker") else SHIELD_MAX
+
+
+func pwin() -> float:
+	return PERFECT * (1.15 if PTree.skill("Swift cast") else 1.0)
+
+
+func heal(n: int) -> void:
+	if n > 0 and p_hp > 0:
+		p_hp = mini(p_hp + n, P_MAX)
+		add_float("+%d" % n, ARTHUR_POS + Vector2(-70, -100), Color(0.5, 1, 0.6))
+
+
+func award() -> void:
+	# Resonance for a win, once (story fights included; training gives none).
+	if got_res >= 0 or tut >= 0 or not from_world or foe >= RES.size():
+		return
+	var base: int = RES[foe]
+	got_res = PTree.gain(base, fd().get("elite", false), base <= 80) if base > 0 else 0
+	if bounty > 0:
+		Game.res += bounty
+		Game.life += bounty
+		got_res += bounty
+		Game.save()
+
+
 func first_available() -> int:
 	for i in blades.size():
 		if i != thrown:
@@ -649,16 +761,20 @@ func can_throw() -> bool:
 	return thrown == -1
 
 
-func dodge(dir: float) -> void:
+func dodge(dir: float, off := 1.0) -> void:
 	dodged_flash = 0.3
 	play("whoosh", 1.3)
 	dodge_dir = dir
 	tut_count("dodge")
 	add_float("Dodge!", ARTHUR_POS + Vector2(0, -130), Color(0.5, 1, 0.6))
+	if PTree.skill("Tireless") and absf(off) <= PERFECT:
+		hurt_enemy(PARRY_DMG)
+		add_float("Counter  %d" % PARRY_DMG, ENEMY_POS + Vector2(0, -150), Color(1, 0.95, 0.4))
 
 
 func win(s: Dictionary) -> float:
-	return ATTACKS[s.kind][2] + (0.12 if blades[blade].name == "Kusanagi" else 0.0)  # Kusanagi: wider windows
+	var w: float = ATTACKS[s.kind][2] * (1.0 + 0.01 * ST[7] + 0.015 * ST[5] + (0.1 if PTree.skill("Second breath") else 0.0))
+	return w + (0.12 if blades[blade].name == "Kusanagi" else 0.0)  # Kusanagi: wider windows
 
 
 func hurt_enemy(dmg: int) -> void:
@@ -696,13 +812,16 @@ func end_enemy_turn() -> void:
 		stun_next = true
 		shake = 12.0
 		play("clang", 0.7)
-		add_float("PARRY CHAIN!  20", ENEMY_POS + Vector2(0, -150), Color(1, 0.95, 0.4))
-		hurt_enemy(20)
+		var pc := 30 if PTree.skill("Resonant strike") else 20
+		add_float("PARRY CHAIN!  %d" % pc, ENEMY_POS + Vector2(0, -150), Color(1, 0.95, 0.4))
+		hurt_enemy(pc)
 		if state == S.WIN:
 			return
 	if fd().get("cap", false) and not turn_hit:
 		cap_dry = mini(cap_dry + 1, 4)
 		add_float("His cap dries...", ENEMY_POS + Vector2(0, -190), Color(0.8, 0.6, 0.5))
+	was_hit = turn_hit
+	clean_turn = not turn_hit
 	if tut >= 3:
 		stun_next = false
 		plan_enemy_turn()  # tutorial: defense lessons repeat enemy turns
@@ -722,7 +841,11 @@ func block() -> void:
 func parry() -> void:
 	streak += 1
 	parried += 1
-	var pd := PARRY_DMG * (2 if blade == 0 else 1)
+	var pd := int(round(PARRY_DMG * (2 if blade == 0 else 1) * (1.0 + 0.04 * ST[4]) * (1.25 if PTree.skill("Attunement") else 1.0)))
+	if PTree.skill("Second helping"):
+		heal(2)
+	if PTree.skill("Shatter") and broken_turns == 0 and shields > 1:
+		shields -= 1
 	if blade == 2:
 		burn = 3
 	e_hp -= pd
@@ -742,7 +865,8 @@ func parry() -> void:
 
 func too_early(s: Dictionary, msg := "Too early!") -> void:
 	s.locked = true  # this strike can no longer be dodged
-	streak = 0
+	if not PTree.skill("Light step"):
+		streak = 0
 	add_float(msg, ARTHUR_POS + Vector2(0, -130), Color(1, 0.6, 0.4))
 
 
@@ -774,18 +898,18 @@ func enemy_input(dir: float) -> void:
 		if dir != 0.0:
 			add_float("Can't dodge - TAP!", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
 			take_hit(s.kind)
-		elif absf(d) <= PERFECT:
+		elif absf(d) <= pwin():
 			parry()
 		else:
 			block()
 	elif dir == 0.0:
-		if absf(d) <= PERFECT:
+		if absf(d) <= pwin():
 			parry()
 		else:
 			add_float("Parry missed", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
 			take_hit(s.kind)
 	elif dir == s.dir:
-		dodge(dir)
+		dodge(dir, d)
 	else:
 		add_float("Wrong way!", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
 		take_hit(s.kind)
@@ -795,7 +919,19 @@ func take_hit(kind: String) -> void:
 	lunge = 0.25
 	lunge_fake = false
 	var dmg: int = ATTACKS[kind][1]
+	if tut < 0:
+		var f: float = 1.0 - 0.015 * ST[1] * (2.0 if PTree.skill("Unbreakable") else 1.0)
+		if PTree.skill("Iron stance"):
+			f *= 0.9
+		if kind == "unblock" and PTree.skill("Rooted"):
+			f *= 0.7
+		if hits_taken > 0 and PTree.skill("Shrug it off"):
+			f *= 0.7
+		if p_hp < P_MAX * 0.25 and PTree.skill("Last stand"):
+			f *= 0.85
+		dmg = maxi(int(round(dmg * f)), 1)
 	p_hp -= dmg
+	hits_taken += 1
 	turn_hit = true
 	if fd().get("cap", false):   # Redcap dips his cap in your blood
 		cap_dry = 0
@@ -803,12 +939,20 @@ func take_hit(kind: String) -> void:
 		add_float("Cap refreshed +12", ENEMY_POS + Vector2(0, -190), Color(0.9, 0.2, 0.2))
 	shake = 16.0 if kind == "unblock" else 10.0
 	hitstop = 0.08
-	streak = 0
+	if not (hits_taken == 1 and PTree.skill("Steady")):
+		streak = 0
 	play("hurt")
 	burst(ARTHUR_POS + Vector2(0, -20), Color(1, 0.3, 0.3), 10)
 	add_float("-%d" % dmg, ARTHUR_POS + Vector2(0, -120), Color(1, 0.35, 0.35))
 	if tut >= 0 and p_hp < 30:
 		p_hp = P_MAX  # can't lose the tutorial
+	if p_hp <= 0 and PTree.skill("Second Wind") and not Game.sw_used and tut < 0:
+		Game.sw_used = true
+		p_hp = 1
+		add_float("SECOND WIND", ARTHUR_POS + Vector2(0, -200), Color(1, 1, 0.7))
+	if p_hp > 0 and p_hp < P_MAX * 0.3 and not rallied and PTree.skill("Rally") and tut < 0:
+		rallied = true
+		heal(15)
 	if p_hp <= 0:
 		p_hp = 0
 		state = S.LOSE
@@ -885,7 +1029,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			end_tut()
 		return
 	if (state == S.WIN or state == S.LOSE) and t > 0.8:
-		if state == S.LOSE:
+		if state == S.LOSE and from_world and Game.resume.is_empty() and Game.foe >= 0:
+			fall()
+		elif state == S.LOSE:
 			p_hp = P_MAX
 			start_fight()  # retry this foe
 		elif from_world:
@@ -1478,13 +1624,16 @@ func _draw() -> void:
 			if tut >= 0:
 				msg = "Training complete!\n\nTap to " + ("continue" if from_world else "fight " + ENEMIES[0].name)
 			elif from_world:
-				msg = "%s defeated!\n\nTap to continue" % fd().name
+				award()
+				msg = "%s defeated!\n%s\nTap to continue" % [fd().name, ("+%d Resonance\n" % got_res) if got_res > 0 else ""]
 			elif foe < ARENA - 1:
 				msg = "%s defeated!\n\nTap for the next foe" % fd().name
 			else:
 				msg = "Victory!\nAll foes defeated\n\nTap to play again"
 		S.LOSE:
 			msg = "Defeated\n\nTap to retry"
+			if from_world and Game.resume.is_empty() and Game.foe >= 0:
+				msg = "You fall...\n%s\nTap to wake at the campfire" % (("%d Resonance left behind\n" % Game.res) if Game.res > 0 else "")
 	if msg != "":
 		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.7))
 		var lines := msg.split("\n")

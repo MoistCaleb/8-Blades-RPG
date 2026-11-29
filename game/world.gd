@@ -87,6 +87,8 @@ var enc_id := ""          # enemy that just caught the player
 var enc_t := 0.0
 var bmap = null            # map the building cache was made for
 var bld := {}              # tile -> {"r": Rect2i, "k": "house"/"stilt"/"church"}
+var tree_ui: TreeUI = null # Merlin's tree, open at a campfire
+var res_pop := 0.0         # glow on the Resonance counter after a pickup
 
 
 func _ready() -> void:
@@ -329,6 +331,9 @@ func next_step() -> void:
 				a.pi = 0
 				a.hidden = a.amb > 0
 		Game.spawn = [actors.player.tile.x, actors.player.tile.y]
+		Game.bank += Game.res   # the jar at camp holds it safe
+		Game.res = 0
+		Game.sw_used = false
 		Game.save()
 		flash = 0.5
 		flash_col = Color(1, 0.7, 0.3)
@@ -481,6 +486,12 @@ func next_step() -> void:
 	elif c.has("save"):
 		Game.save()
 		next_step()
+	elif c.has("camp"):
+		tree_ui = TreeUI.new()
+		add_child(tree_ui)
+		tree_ui.closed.connect(func():
+			tree_ui = null
+			next_step())
 	elif c.has("hint"):
 		hint = c.hint
 		hint_t = 7.0
@@ -520,6 +531,16 @@ func open_sync() -> void:
 func restart_story() -> void:
 	Game.flags = {}
 	Game.map = ""
+	Game.res = 0
+	Game.bank = 0
+	Game.life = 0
+	Game.spent = 0
+	Game.owned = {}
+	Game.sides = []
+	Game.drop = {}
+	Game.sw_used = false
+	Game.defeated = {}
+	Game.spawn = []
 	Game.npc_pos = {}
 	Game.resume = {}
 	Game.save()
@@ -583,6 +604,7 @@ func _process(delta: float) -> void:
 	fade = move_toward(fade, fade_to, delta * fade_spd)
 	amb_pl.volume_db = -10.0 + linear_to_db(maxf(1.0 - fade, 0.001))   # ambience fades with the screen
 	flash = maxf(flash - delta * 2.0, 0.0)
+	res_pop = maxf(res_pop - delta, 0.0)
 	loc_t = maxf(loc_t - delta, 0.0)
 	if mem != "":
 		mem_t += delta
@@ -727,6 +749,17 @@ func enemies(delta: float) -> void:
 func check_triggers() -> void:
 	update_region()
 	var t: Vector2i = actors.player.tile
+	var dr := Game.drop
+	if not dr.is_empty() and dr.map == Game.map and Vector2i(dr.x, dr.y) == t:
+		Game.res += int(dr.amt)
+		Game.drop = {}
+		Game.save()
+		res_pop = 1.5
+		flash = 0.35
+		flash_col = Color(0.6, 0.8, 1.0)
+		play("pop")
+		hint = "Recovered %d Resonance" % int(dr.amt)
+		hint_t = 2.5
 	for tr in mdata.get("triggers", []):
 		var hit: bool = (tr.has("y") and int(tr.y) == t.y) or (tr.has("at") and Vector2i(tr.at[0], tr.at[1]) == t)
 		if hit and cond(tr.get("if", "")):
@@ -773,7 +806,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			pad_dir = ""
 		touches.erase(idx)
 		return
-	if menu != "":
+	if tree_ui != null:
+		tree_ui.tap(p)
+	elif menu != "":
 		menu_tap(p)
 	elif dlg.active:
 		dlg.tap()   # any tap (A, B or anywhere) advances text
@@ -842,6 +877,14 @@ func _draw() -> void:
 	if pocket_id != "" and actors.has(pocket_id):
 		draw_pocket(base)
 	draw_set_transform_matrix(base)
+	var dr := Game.drop
+	if not dr.is_empty() and dr.map == Game.map:
+		var dp := Vector2(dr.x, dr.y) * TS + Vector2(TS / 2.0, TS / 2.0)
+		for k in 3:
+			var f := fmod(clock * 0.6 + k / 3.0, 1.0)
+			draw_circle(dp + Vector2(sin(clock * 2.0 + k * 2.1) * 8.0, -f * 40.0), 10.0 * (1.0 - f), Color(0.55, 0.8, 1.0, 0.7 * (1.0 - f)))
+		draw_circle(dp, 14.0 + 3.0 * sin(clock * 4.0), Color(0.5, 0.75, 1.0, 0.35))
+		draw_circle(dp, 7.0, Color(0.85, 0.95, 1.0, 0.9))
 	var order: Array = actors.values().filter(visible_actor)
 	order.sort_custom(func(a, b): return a.tile.y < b.tile.y)
 	for a in order:
@@ -937,6 +980,11 @@ func _draw() -> void:
 	if scene_id == "" and menu == "":
 		draw_gear()
 		draw_controls()
+		if Game.res > 0 or Game.bank > 0 or res_pop > 0.0:
+			var rc := Color(0.75, 0.88, 1.0).lerp(Color(1, 1, 1), minf(res_pop, 1.0))
+			draw_rect(Rect2(20, 26, 250, 52), Color(0, 0, 0, 0.35))
+			draw_circle(Vector2(46, 52), 11, rc)
+			draw_string(font, Vector2(66, 64), "%d" % Game.res, HORIZONTAL_ALIGNMENT_LEFT, 200, 30, rc)
 	if menu != "":
 		draw_menu()
 

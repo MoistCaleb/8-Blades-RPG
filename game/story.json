@@ -3103,8 +3103,11 @@
     "wait": 0.8
    },
    {
-    "caption": "You rest by the fire.\nThe road ahead stirs again.",
+    "caption": "You rest by the fire.\nResonance banked in the jar.\nThe road ahead stirs again.",
     "t": 2.2
+   },
+   {
+    "camp": true
    }
   ],
   "hint_hat": [

@@ -274,7 +274,7 @@ S["ch1_start"] = [
     {"hint": "Rebels walk these woods. Touch one and you fight. Rest at stone fire rings."},
 ]
 S["rest"] = [{"rest": True}, {"emote": "player", "icon": "~"}, {"wait": 0.8},
-             {"caption": "You rest by the fire.\nThe road ahead stirs again.", "t": 2.2}]
+             {"caption": "You rest by the fire.\nResonance banked in the jar.\nThe road ahead stirs again.", "t": 2.2}, {"camp": True}]
 S["hint_hat"] = [say("player", "A hat. Pointed. Wet with dew, like someone was wearing it a moment ago."),
                  say("player", "...Hello?"), {"wait": 0.8}, {"set": "seen_hat"}, {"hide": "hat"},
                  say("player", "Gone. Must have been the wind.")]

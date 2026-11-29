@@ -28,7 +28,21 @@ const ATTACKS := {
 	"flurry": [20, 6, 0.22],
 	"unblock": [15, 22, 0.4],
 	"pincer": [15, 14, 0.3],  # both sides at once: tap to block
+	"delay": [0, 12, 0.3],    # note stalls before landing
+	"ghost": [0, 12, 0.3],    # note vanishes halfway: count the beat
+	"hold": [0, 16, 0.35],    # press on the beat, hold until the bar ends
 }
+const ENEMIES := [
+	{"name": "Black Shuck", "hp": 200, "col": Color(0.17, 0.17, 0.22), "boss": false,
+		"atk": {"strike": 40, "feint": 25, "ghost": 20, "delay": 15}},
+	{"name": "Twin Fang", "hp": 240, "col": Color(0.24, 0.14, 0.28), "boss": false,
+		"atk": {"strike": 25, "flurry": 25, "pincer": 25, "delay": 25}},
+	{"name": "Green Knight", "hp": 340, "col": Color(0.12, 0.24, 0.15), "boss": true,
+		"atk": {"strike": 20, "feint": 15, "flurry": 15, "unblock": 15, "pincer": 10, "hold": 15, "ghost": 10}},
+]
+const COMBOS := {"light+wind": "Radiant Gale", "fire+wind": "Firestorm", "fire+light": "Solar Flare"}
+const PERKS := ["parry x2", "wide dodge", "parry burns"]
+const HEAT_MAX := 5
 
 const BLADES := [
 	{"name": "Excalibur", "el": "light", "col": Color(1.0, 0.85, 0.3), "dmg": 10},
@@ -49,9 +63,16 @@ var blade := 0
 var last_blade := -1
 var hit := 0
 var p_hp := P_MAX
+var e_max := E_MAX
 var e_hp := E_MAX
+var foe := 0
+var enraged := false
+var heat := [0, 0, 0]
+var burn := 0
+var stun_next := false
+var parried := 0
 var shields := SHIELD_MAX
-var weak := ["wind", "fire"]
+var weak := ["wind"]
 var broken_turns := 0
 var strikes: Array = []     # enemy turn: {b, kind, fake, done, locked, ann}
 var lunge := 0.0            # enemy lunge pose timer
@@ -119,19 +140,43 @@ func origin() -> Vector2:
 # ---------- flow ----------
 
 func reset() -> void:
+	foe = 0
 	p_hp = P_MAX
+	start_fight()
+
+
+func start_fight() -> void:
 	streak = 0
-	e_hp = E_MAX
+	e_max = ENEMIES[foe].hp
+	e_hp = e_max
 	shields = SHIELD_MAX
-	weak = ["wind", "fire"]
+	new_weak()
 	broken_turns = 0
+	heat = [0, 0, 0]
+	burn = 0
+	stun_next = false
+	enraged = false
 	blade = 0
 	thrown = -1
 	floats.clear()
 	start_player_turn()
 
 
+func new_weak() -> void:
+	var opts := ["light", "wind", "fire"]
+	opts.erase(weak[0])
+	weak = [opts.pick_random()]
+
+
 func start_player_turn() -> void:
+	for i in heat.size():
+		heat[i] = maxi(heat[i] - 1, 0)
+	if burn > 0:
+		burn -= 1
+		hurt_enemy(5)
+		add_float("Burn 5", ENEMY_POS + Vector2(0, -190), Color(1, 0.5, 0.2))
+		if state == S.WIN:
+			return
 	hit = 0
 	last_blade = -1
 	pending = false
@@ -144,11 +189,13 @@ func end_player_turn() -> void:
 		broken_turns -= 1
 		if broken_turns == 0:
 			shields = SHIELD_MAX
-			weak = ["light", "wind", "fire"]
-			weak.shuffle()
-			weak.resize(2)
+			new_weak()
 			add_float("Recovered", ENEMY_POS + Vector2(0, 150), Color(0.8, 0.8, 0.9))
-	if broken_turns > 0:
+	if stun_next:
+		stun_next = false
+		add_float("Stunned!", ENEMY_POS + Vector2(0, -150), Color(0.7, 0.8, 1.0))
+		start_player_turn()
+	elif broken_turns > 0:
 		add_float("Stunned!", ENEMY_POS + Vector2(0, -150), Color(0.7, 0.8, 1.0))
 		start_player_turn()
 	else:
@@ -157,12 +204,13 @@ func end_player_turn() -> void:
 
 
 func pick_attack() -> String:
+	var atk: Dictionary = ENEMIES[foe].atk
 	var total := 0
-	for k in ATTACKS:
-		total += ATTACKS[k][0]
+	for k in atk:
+		total += atk[k]
 	var r := randi_range(1, total)
-	for k in ATTACKS:
-		r -= ATTACKS[k][0]
+	for k in atk:
+		r -= atk[k]
 		if r <= 0:
 			return k
 	return "strike"
@@ -170,15 +218,33 @@ func pick_attack() -> String:
 
 func mk(b: float, k: String, fake := false, ann := false) -> Dictionary:
 	var dir := -1.0 if randf() < 0.5 else 1.0  # which way you must swipe to dodge
-	return {"b": b, "kind": k, "fake": fake, "done": false, "locked": false, "ann": ann, "dir": dir}
+	return {"b": b, "kind": k, "fake": fake, "done": false, "locked": false, "ann": ann, "dir": dir, "held": false, "len": 0.0}
 
 
 func plan_enemy_turn() -> void:
 	# Every enemy strike lands on the beat; notes show up on the lane ahead of time.
 	strikes.clear()
+	parried = 0
+	if ENEMIES[foe].boss and not enraged and e_hp < e_max * 0.3:
+		enraged = true  # bosses only: faster, denser attacks
+		shake = 12.0
+		add_float("ENRAGED!", ENEMY_POS + Vector2(0, -190), Color(1, 0.2, 0.2))
 	var b := ceilf(hb()) + 2.0
-	for n in randi_range(1, 2):
+	var tight := 0.5 if enraged else 0.0
+	for n in (randi_range(2, 3) if enraged else randi_range(1, 2)):
+		b -= tight
 		match pick_attack():
+			"delay":
+				strikes.append(mk(b + 1.0, "delay"))
+				b += 3.0
+			"ghost":
+				strikes.append(mk(b, "ghost"))
+				b += 2.0
+			"hold":
+				strikes.append(mk(b + 1.0, "hold", false, true))
+				strikes[-1].dir = 0.0
+				strikes[-1].len = 1.5
+				b += 4.0
 			"flurry":
 				for j in 3:
 					strikes.append(mk(b + j * 0.5, "flurry", false, j == 0))
@@ -263,22 +329,26 @@ func _process(delta: float) -> void:
 			for s in strikes:
 				if s.done:
 					continue
+				if s.held:
+					if h > s.b + s.len + 0.3:
+						hold_ok(s)
+					continue
 				if s.ann and h > s.b - 1.5:
 					s.ann = false
-					add_float({"flurry": "Flurry x3!", "unblock": "UNBLOCKABLE", "pincer": "PINCER - TAP!"}[s.kind], ENEMY_POS + Vector2(0, -160), Color(1, 0.3, 0.3) if s.kind == "unblock" else Color(1, 0.7, 0.3))
+					add_float({"flurry": "Flurry x3!", "unblock": "UNBLOCKABLE", "pincer": "PINCER - TAP!", "hold": "HOLD!"}[s.kind], ENEMY_POS + Vector2(0, -160), Color(1, 0.3, 0.3) if s.kind == "unblock" else Color(1, 0.7, 0.3))
 				if s.fake and h > s.b - 0.3:
 					s.done = true  # the fake pulls back just before the beat
 					lunge = 0.3
 					lunge_fake = true
 					lunge_side = -s.dir
-				elif not s.fake and not e_pending and h > s.b + ATTACKS[s.kind][2]:
+				elif not s.fake and not e_pending and h > s.b + win(s):
 					s.done = true
 					take_hit(s.kind)
 					lunge_side = -s.dir
 					if state != S.E_TURN:
 						break
-			if state == S.E_TURN and next_strike() == null and h > strikes[-1].b + 0.7:
-				start_player_turn()
+			if state == S.E_TURN and next_strike() == null and h > strikes[-1].b + strikes[-1].len + 0.7:
+				end_enemy_turn()
 	queue_redraw()
 
 
@@ -308,9 +378,25 @@ func tap_attack(tt: float, act := "") -> void:
 	var mult := q
 	if hit == 3:
 		mult *= 1.5  # heavy last hit
+	var combo_chip := 0
 	if last_blade != -1 and last_blade != blade:
-		mult *= 1.2
-		add_float("Switch!", ARTHUR_POS + Vector2(0, -130), b.col)
+		mult *= 1.3
+		var pair: Array = [BLADES[last_blade].el, b.el]
+		pair.sort()
+		var cname: String = COMBOS[pair[0] + "+" + pair[1]]
+		add_float(cname + "!", ARTHUR_POS + Vector2(0, -130), b.col)
+		match cname:
+			"Firestorm":
+				combo_chip = 1
+			"Solar Flare":
+				p_hp = mini(p_hp + 6, P_MAX)
+			"Radiant Gale":
+				streak += 2
+	if b.el in weak:
+		mult *= 2.0
+	if heat[blade] >= HEAT_MAX:
+		mult *= 0.5
+		add_float("Dull blade", ARTHUR_POS + Vector2(0, -170), Color(0.7, 0.7, 0.7))
 	if throw:
 		mult *= 1.3
 	if broken_turns > 0:
@@ -331,6 +417,7 @@ func tap_attack(tt: float, act := "") -> void:
 	var chip := 0
 	if b.el in weak:
 		chip = 2 if label == "PERFECT" else 1
+	chip += combo_chip
 	if throw:
 		chip += 1  # thrown / ripped-out blades pierce
 	if broken_turns == 0 and chip > 0:
@@ -345,6 +432,8 @@ func tap_attack(tt: float, act := "") -> void:
 			burst(ENEMY_POS, Color(0.8, 0.85, 1), 24)
 			add_float("BREAK!", ENEMY_POS + Vector2(0, 40), Color(1, 1, 1))
 
+	for i in heat.size():
+		heat[i] = mini(heat[i] + 1, HEAT_MAX) if i == blade else maxi(heat[i] - 1, 0)
 	last_blade = blade
 	hit += 1
 	if e_hp <= 0:
@@ -386,6 +475,52 @@ func dodge(dir: float) -> void:
 	add_float("Dodge!", ARTHUR_POS + Vector2(0, -130), Color(0.5, 1, 0.6))
 
 
+func win(s: Dictionary) -> float:
+	return ATTACKS[s.kind][2] + (0.12 if blade == 1 else 0.0)  # Kusanagi: wider windows
+
+
+func hurt_enemy(dmg: int) -> void:
+	e_hp -= dmg
+	e_flash = 0.1
+	if e_hp <= 0:
+		e_hp = 0
+		state = S.WIN
+		t = 0.0
+
+
+func hold_ok(s: Dictionary) -> void:
+	s.done = true
+	parried += 1
+	play("clang", 1.1)
+	add_float("HELD!  10", ARTHUR_POS + Vector2(0, -130), Color(0.5, 0.8, 1))
+	hurt_enemy(10)
+
+
+func release_hold(s: Dictionary) -> void:
+	if hb() < s.b + s.len - 0.3:
+		s.done = true
+		lunge_side = 0.0
+		add_float("Let go!", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
+		take_hit(s.kind)
+	else:
+		hold_ok(s)
+
+
+func end_enemy_turn() -> void:
+	var real := strikes.filter(func(x): return not x.fake).size()
+	if parried >= 2 and parried == real:
+		stun_next = true
+		shake = 12.0
+		play("clang", 0.7)
+		add_float("PARRY CHAIN!  20", ENEMY_POS + Vector2(0, -150), Color(1, 0.95, 0.4))
+		hurt_enemy(20)
+		if state == S.WIN:
+			return
+	new_weak()
+	add_float("Weak to " + String(weak[0]).to_upper(), ENEMY_POS + Vector2(0, 160), EL_COL[weak[0]])
+	start_player_turn()
+
+
 func block() -> void:
 	shake = 4.0
 	play("clang", 0.8)
@@ -394,14 +529,18 @@ func block() -> void:
 
 func parry() -> void:
 	streak += 1
-	e_hp -= PARRY_DMG
+	parried += 1
+	var pd := PARRY_DMG * (2 if blade == 0 else 1)
+	if blade == 2:
+		burn = 3
+	e_hp -= pd
 	shake = 8.0
 	hitstop = 0.12
 	e_flash = 0.1
 	play("clang", 1.2)
 	rings.append({"p": ARTHUR_POS + Vector2(0, -40), "c": Color(1, 0.9, 0.3), "t": 0.0})
 	burst(ARTHUR_POS + Vector2(0, -80), Color(1, 0.9, 0.3), 16)
-	add_float("PARRY!  %d" % PARRY_DMG, ARTHUR_POS + Vector2(0, -130), Color(1, 0.95, 0.4))
+	add_float("PARRY!  %d" % pd, ARTHUR_POS + Vector2(0, -130), Color(1, 0.95, 0.4))
 	if e_hp <= 0:
 		e_hp = 0
 		state = S.WIN
@@ -427,7 +566,7 @@ func enemy_input(dir: float) -> void:
 		return
 	if s.locked or (s.kind == "unblock" and dir == 0.0):
 		return  # unblockables can't be parried
-	if d < -ATTACKS[s.kind][2]:
+	if d < -win(s):
 		if d > (-0.45 if s.kind == "flurry" else -1.2):
 			too_early(s)
 		return
@@ -435,7 +574,10 @@ func enemy_input(dir: float) -> void:
 	lunge = 0.25
 	lunge_fake = false
 	lunge_side = -s.dir
-	if s.kind == "pincer":
+	if s.kind == "hold":
+		add_float("Hold it!", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
+		take_hit(s.kind)
+	elif s.kind == "pincer":
 		if dir != 0.0:
 			add_float("Can't dodge - TAP!", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
 			take_hit(s.kind)
@@ -493,6 +635,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			swipe_done = true
 			on_swipe(rd)
 		swipe_done = true
+		if state == S.E_TURN:
+			for hs in strikes:
+				if hs.held and not hs.done:
+					release_hold(hs)
 		if pending:
 			pending = false
 			tap_attack(press_t)
@@ -514,8 +660,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		state = S.CALIB
 		cal_taps.clear()
 		return
-	if state == S.INTRO or ((state == S.WIN or state == S.LOSE) and t > 0.8):
+	if state == S.INTRO:
 		reset()
+		return
+	if (state == S.WIN or state == S.LOSE) and t > 0.8:
+		if state == S.LOSE:
+			p_hp = P_MAX
+			start_fight()  # retry this foe
+		elif foe < ENEMIES.size() - 1:
+			foe += 1
+			p_hp = mini(p_hp + 40, P_MAX)
+			start_fight()
+		else:
+			reset()
 		return
 
 	if state != S.P_FLY:
@@ -533,6 +690,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				press_t = hb()
 				pend_age = 0.0
 		S.E_TURN:
+			var ns = next_strike()
+			if ns != null and ns.kind == "hold" and not ns.locked and absf(touch_b - ns.b) <= win(ns):
+				ns.held = true
+				play("clang", 0.7)
+				return
 			e_pending = true
 			pend_age = 0.0
 
@@ -556,7 +718,7 @@ func on_swipe(d: Vector2) -> void:
 
 func speed() -> float:
 	# Higher combo = slightly faster battle (harder) but more damage per hit.
-	return 1.0 + 0.03 * mini(streak, 10)
+	return (1.0 + 0.03 * mini(streak, 10)) * (1.12 if enraged else 1.0)
 
 
 func calib_tap() -> void:
@@ -701,7 +863,9 @@ func _draw() -> void:
 
 	# Enemy
 	var ep := ENEMY_POS
-	var ec := Color(0.17, 0.17, 0.22)
+	var ec: Color = ENEMIES[foe].col
+	if enraged:
+		ec = ec.lerp(Color(0.6, 0.05, 0.05), 0.4 + 0.2 * sin(t * 10.0))
 	var h := hb()
 	var ns = next_strike() if state == S.E_TURN else null
 	if broken_turns > 0:
@@ -725,8 +889,8 @@ func _draw() -> void:
 	var eye := Color(0.5, 0.5, 0.6) if broken_turns > 0 else Color(1, 0.25, 0.1)
 	draw_circle(ep + Vector2(-38, -20), 12, eye)
 	draw_circle(ep + Vector2(38, -20), 12, eye)
-	txt("Black Shuck", Vector2(360, 196), 30, Color(0.9, 0.9, 0.95))
-	bar(Rect2(160, 212, 400, 16), float(e_hp) / E_MAX, Color(0.85, 0.25, 0.25))
+	txt(ENEMIES[foe].name + ("  - MINI-BOSS" if ENEMIES[foe].boss else ""), Vector2(360, 196), 30, Color(0.9, 0.9, 0.95))
+	bar(Rect2(160, 212, 400, 16), float(e_hp) / e_max, Color(0.85, 0.25, 0.25))
 
 	# Break shields: count + weakness icons
 	var sy := 540.0
@@ -745,11 +909,11 @@ func _draw() -> void:
 	var notes: Array = []  # [beat, color, shape]  shape 0 = yours, 1 = enemy, 2 = feint, 3 = unblockable
 	if state in [S.P_GAP, S.P_RING, S.P_FLY]:
 		for i in 4 - hit:
-			notes.append([target + i, BLADES[blade].col, 0])
+			notes.append([target + i, BLADES[blade].col, 0, 0.0, "", 0.0])
 	elif state == S.E_TURN:
 		for st in strikes:
 			if not st.done:
-				notes.append([st.b, Color(1, 0.55, 0.2) if st.fake else (Color(0.75, 0.4, 1) if st.kind == "pincer" else Color(1, 0.25, 0.25)), 2 if st.fake else (3 if st.kind == "unblock" else 1), st.dir])
+				notes.append([st.b, Color(1, 0.55, 0.2) if st.fake else (Color(0.75, 0.4, 1) if st.kind == "pincer" else Color(1, 0.25, 0.25)), 2 if st.fake else (3 if st.kind == "unblock" else 1), st.dir, st.kind, st.len])
 	if state in [S.P_GAP, S.P_RING, S.P_FLY, S.E_TURN]:
 		var pulse := pow(1.0 - fmod(h + 10.0, 1.0), 3)  # thumps on each beat
 		for sd in [-1.0, 1.0]:
@@ -757,12 +921,29 @@ func _draw() -> void:
 		draw_arc(HIT, R_TARGET, 0, TAU, 64, Color(1, 1, 1, 0.35 + 0.4 * pulse), 4 + 5 * pulse)
 		for nt in notes:
 			var dd: float = nt[0] - h
+			if nt[4] == "hold":  # a bar that runs from the press beat to the release beat
+				var e: float = dd + nt[5]
+				if e < 0.0 or dd > 2.0:
+					continue
+				for sd in [-1.0, 1.0]:
+					var a0 := HIT + Vector2(sd * (R_TARGET + clampf(dd, 0, 2) * LANE_PX), 0)
+					var a1 := HIT + Vector2(sd * (R_TARGET + clampf(e, 0, 2) * LANE_PX), 0)
+					draw_line(a0, a1, Color(0.4, 0.7, 1, 0.85), 24)
+					draw_circle(a0, 18, Color(0.55, 0.8, 1))
+				continue
+			if nt[4] == "delay":
+				dd = vis_delay(dd)
 			if dd < 0.0 or dd > 2.0:
 				continue
+			var fade := 1.0
+			if nt[4] == "ghost":
+				fade = clampf((dd - 0.9) / 0.4, 0.0, 1.0)
+				if fade <= 0.0:
+					continue
 			# Enemy notes come only from the side the attack comes from (opposite the dodge).
 			for sd in ([-1.0, 1.0] if nt[2] == 0 or nt[3] == 0.0 else [-nt[3]]):
 				var np := HIT + Vector2(sd * (R_TARGET + dd * LANE_PX), 0)
-				var c: Color = nt[1]
+				var c: Color = Color(nt[1], fade)
 				match nt[2]:
 					0:
 						draw_circle(np, 14, c)
@@ -774,14 +955,21 @@ func _draw() -> void:
 						if nt[3] == 0.0:
 							continue  # pincer: no dodge arrow
 						var ad: float = nt[3] * z * 0.6  # arrow = dodge direction
-						draw_colored_polygon(PackedVector2Array([np + Vector2(ad, 0), np + Vector2(-ad * 0.6, -z * 0.5), np + Vector2(-ad * 0.6, z * 0.5)]), Color(1, 1, 1))
+						draw_colored_polygon(PackedVector2Array([np + Vector2(ad, 0), np + Vector2(-ad * 0.6, -z * 0.5), np + Vector2(-ad * 0.6, z * 0.5)]), Color(1, 1, 1, fade))
 					2:
 						draw_polyline(PackedVector2Array([np + Vector2(0, -16), np + Vector2(16, 0), np + Vector2(0, 16), np + Vector2(-16, 0), np + Vector2(0, -16)]), c, 4)
 		# Closing ring for the very next note
 		if notes.size() > 0:
 			var nt: Array = notes[0]
 			var dd: float = nt[0] - h
-			if state == S.P_RING or (state == S.E_TURN and dd <= 1.0 and dd > -0.3):
+			if nt[4] == "delay":
+				dd = vis_delay(dd)
+			if nt[4] == "hold":
+				if dd < 1.0:
+					txt("HOLD", HIT + Vector2(0, -130), 44, Color(0.55, 0.8, 1))
+			elif nt[4] == "ghost":
+				pass  # no ring: count it yourself
+			elif state == S.P_RING or (state == S.E_TURN and dd <= 1.0 and dd > -0.3):
 				var r := lerpf(R_TARGET, R_START, clampf(dd, 0.0, 1.0))
 				var w := 14.0 if nt[2] == 3 else 8.0
 				draw_arc(HIT, maxf(r, 8.0), 0, TAU, 64, Color(nt[1], 0.6 if nt[2] == 2 else 1.0), w)
@@ -839,7 +1027,9 @@ func _draw() -> void:
 			else:
 				hint = "Tap as the ring lands  /  swipe UP to throw"
 		S.E_TURN:
-			if ns != null and ns.kind == "pincer":
+			if ns != null and ns.kind == "hold":
+				hint = "HOLD: press on the beat, let go when the bar ends"
+			elif ns != null and ns.kind == "pincer":
 				hint = "Both sides: TAP to block (on the beat = PARRY)"
 			elif ns != null and ns.kind == "unblock":
 				hint = "Unblockable: SWIPE the arrow's way (can't parry)"
@@ -862,8 +1052,12 @@ func _draw() -> void:
 		var cx := r.position.x + r.size.x / 2.0
 		txt(b.name, Vector2(cx, r.position.y + 55), 28, Color(0.95, 0.95, 1), r.size.x)
 		txt(b.el, Vector2(cx, r.position.y + 92), 22, b.col, r.size.x)
-		if broken_turns == 0 and b.el in weak:
-			txt("WEAK", Vector2(cx, r.position.y + 124), 20, Color(1, 1, 1), r.size.x)
+		txt(PERKS[i], Vector2(cx, r.position.y + 120), 18, Color(0.75, 0.77, 0.85), r.size.x)
+		if b.el in weak:
+			txt("WEAK x2", Vector2(cx, r.position.y + 22), 18, Color(1, 1, 1), r.size.x)
+		for j in HEAT_MAX:  # heat pips: a full bar = dull blade
+			var hc := Color(1, 0.3, 0.2) if heat[i] >= HEAT_MAX else Color(1, 0.6, 0.2)
+			draw_rect(Rect2(r.position.x + 40 + j * 26, r.position.y + 128, 20, 6), hc if j < heat[i] else Color(1, 1, 1, 0.12))
 
 	# Sparks, rings, combo
 	for sp in sparks:
@@ -891,7 +1085,10 @@ func _draw() -> void:
 		S.CALIB:
 			msg = "Audio sync\n\nListen, then tap along\nwith the kick drum\n\n%d / 10" % cal_taps.size()
 		S.WIN:
-			msg = "Victory!\n\nTap to fight again"
+			if foe < ENEMIES.size() - 1:
+				msg = "%s defeated!\n\nTap for the next foe" % ENEMIES[foe].name
+			else:
+				msg = "Victory!\nAll foes defeated\n\nTap to play again"
 		S.LOSE:
 			msg = "Defeated\n\nTap to retry"
 	if msg != "":
@@ -903,3 +1100,10 @@ func _draw() -> void:
 			draw_rect(SYNC_BTN, Color(0.2, 0.22, 0.3))
 			draw_rect(SYNC_BTN, Color(0.6, 0.65, 0.8), false, 3)
 			txt("Sync audio  (%+d ms)" % int(calib * 1000), SYNC_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
+
+
+func vis_delay(dd: float) -> float:
+	# Delayed strike: the note runs half a beat ahead, then stalls before landing on its beat.
+	if dd > 1.0:
+		return dd - 0.5
+	return 0.5 if dd > 0.5 else dd

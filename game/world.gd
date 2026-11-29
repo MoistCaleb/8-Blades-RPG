@@ -82,6 +82,8 @@ var region := -1          # index into the map's "regions" (big maps: banner, ti
 var enc_grace := 1.2      # seconds before map enemies can start a fight
 var enc_id := ""          # enemy that just caught the player
 var enc_t := 0.0
+var bmap = null            # map the building cache was made for
+var bld := {}              # tile -> {"r": Rect2i, "k": "house"/"stilt"/"church"}
 
 
 func _ready() -> void:
@@ -802,9 +804,9 @@ func _draw() -> void:
 	draw_set_transform_matrix(base)
 	# Only the tiles on screen (big maps).
 	var tl: Vector2 = (cam - (FOCUS + origin()) / zoom) / TS
-	var y0 := maxi(int(tl.y) - 2, 0)
+	var y0 := maxi(int(tl.y) - 10, 0)
 	var y1 := mini(int(tl.y + vs.y / zoom / TS) + 3, map.size())
-	var x0 := maxi(int(tl.x) - 2, 0)
+	var x0 := maxi(int(tl.x) - 8, 0)
 	var x1 := int(tl.x + vs.x / zoom / TS) + 3
 	for y in range(y0, y1):
 		if warp > 0.0:
@@ -981,8 +983,139 @@ func p4(x: float, y: float, w: float, h: float, c: Color, o := Vector2.ZERO) -> 
 	draw_rect(Rect2(o + Vector2(x, y) * 4.0, Vector2(w, h) * 4.0), c)
 
 
+func buildings() -> Dictionary:
+	# Joined blocks of house tiles become one big building (drawn from the top-left tile).
+	if is_same(bmap, map):
+		return bld
+	bmap = map
+	bld = {}
+	for y in map.size():
+		for x in map[y].length():
+			var ch: String = map[y][x]
+			if not ch in ["H", "G", "X"] or bld.has(Vector2i(x, y)):
+				continue
+			var cells := [Vector2i(x, y)]
+			var seen := {Vector2i(x, y): true}
+			var i := 0
+			while i < cells.size():
+				for d in DIRS.values():
+					var n: Vector2i = cells[i] + d
+					if not seen.has(n) and n.y >= 0 and n.y < map.size() and n.x >= 0 and n.x < map[n.y].length() and map[n.y][n.x] == ch:
+						seen[n] = true
+						cells.append(n)
+				i += 1
+			var r := Rect2i(cells[0], Vector2i.ONE)
+			for c in cells:
+				r = r.expand(c).expand(c + Vector2i.ONE)
+			var k: String = {"H": "house", "G": "stilt", "X": "church"}[ch]
+			if r.get_area() != cells.size() or (k == "church" and mini(r.size.x, r.size.y) < 4):
+				for c in cells:
+					seen.erase(c)
+				continue   # not a solid block: plain tiles (walls, ruins)
+			for c in cells:
+				bld[c] = {"r": r, "k": k}
+	return bld
+
+
+func ground_near(r: Rect2i) -> String:
+	for c in [r.position + Vector2i(-1, r.size.y - 1), r.position + Vector2i(r.size.x, r.size.y - 1), r.position + Vector2i(0, r.size.y)]:
+		if c.y >= 0 and c.y < map.size() and c.x >= 0 and c.x < map[c.y].length():
+			var g: String = map[c.y][c.x]
+			if g in [".", ",", ";", "m", "_"]:
+				return g
+	return "."
+
+
+func draw_building(b: Dictionary) -> void:
+	var r: Rect2i = b.r
+	var o := Vector2(r.position) * TS
+	var w := r.size.x * 16
+	var h := r.size.y * 16
+	for yy in r.size.y:
+		for xx in r.size.x:
+			draw_tile(ground_near(r), r.position.x + xx, r.position.y + yy)
+	var dark := Color(0.12, 0.1, 0.1, 0.35)
+	match b.k:
+		"house", "stilt":
+			var base := h if b.k == "house" else h - 5
+			var eave := int(base * 0.35)
+			var wall := Color(0.86, 0.8, 0.66) if b.k == "house" else Color(0.5, 0.34, 0.2)
+			var beam := Color(0.36, 0.24, 0.15)
+			p4(1, base - 1, w - 2, 2, dark, o)                       # shadow
+			p4(2, eave, w - 4, base - eave, wall, o)                  # walls
+			p4(2, eave, 2, base - eave, beam, o)
+			p4(w - 4, eave, 2, base - eave, beam, o)
+			p4(2, eave + int((base - eave) * 0.45), w - 4, 1, beam, o)
+			var cx: int = w / 2
+			p4(cx - 4, base - 12, 8, 12, beam, o)                     # door
+			p4(cx - 3, base - 11, 6, 11, Color(0.45, 0.28, 0.16), o)
+			p4(cx + 1, base - 6, 1, 1, Color(0.9, 0.75, 0.3), o)
+			var nwin := maxi((w - 16) / 14, 1)
+			for i in nwin:
+				for side in [-1, 1]:
+					var wx: int = cx + side * (9 + i * 14) - (5 if side < 0 else 0)
+					if wx < 5 or wx + 5 > w - 5:
+						continue
+					p4(wx - 1, base - 15, 7, 7, beam, o)
+					p4(wx, base - 14, 5, 5, Color(1.0, 0.82, 0.4) if (x_hash(r) + i) % 3 else Color(0.3, 0.3, 0.38), o)
+			# Thatch roof rising above the footprint, row by row.
+			var top := -14
+			var roof := Color(0.72, 0.56, 0.28) if b.k == "house" else Color(0.55, 0.38, 0.18)
+			var rows := eave - top + 3
+			for j in rows:
+				var inset := int(float(rows - j) / rows * w * 0.22)
+				var c := roof.darkened(0.12) if (j / 3) % 2 else roof
+				p4(inset - 2, top + j, w + 4 - inset * 2, 1, c, o)
+			p4(-2, eave + 2, w + 4, 2, roof.darkened(0.3), o)       # eave edge
+			p4(w - 12, top - 6, 5, 9, Color(0.45, 0.42, 0.42), o)    # chimney
+			if b.k == "stilt":
+				for px in [3, w - 5, cx - 1]:
+					p4(px, base, 2, h - base, beam, o)
+		"church":
+			var stone := Color(0.6, 0.58, 0.56)
+			var eave := 30
+			p4(1, h - 1, w - 2, 2, dark, o)
+			p4(2, eave, w - 4, h - eave, stone, o)
+			for j in range(eave + 6, h, 8):
+				p4(2, j, w - 4, 1, stone.darkened(0.2), o)
+			var rows := eave + 22
+			for j in rows:
+				var inset := int(float(rows - j) / rows * w * 0.3)
+				p4(inset - 2, j - 22, w + 4 - inset * 2, 1, Color(0.3, 0.32, 0.4).darkened(0.1 if (j / 4) % 2 else 0.0), o)
+			# Bell tower with a cross.
+			var tx := 4
+			p4(tx, -40, 22, eave + 40, stone.darkened(0.08), o)
+			for j in 24:
+				p4(tx + 10 - j * 0.5, -64 + j, j + 2, 1, Color(0.26, 0.28, 0.36), o)
+			p4(tx + 10, -76, 2, 14, Color(0.85, 0.75, 0.4), o)
+			p4(tx + 6, -72, 10, 2, Color(0.85, 0.75, 0.4), o)
+			p4(tx + 7, -28, 8, 10, Color(0.15, 0.13, 0.15), o)
+			# Arched door and a stained-glass window.
+			var cx: int = w / 2 + 6
+			p4(cx - 7, h - 20, 14, 20, Color(0.3, 0.2, 0.14), o)
+			p4(cx - 5, h - 23, 10, 3, Color(0.3, 0.2, 0.14), o)
+			p4(cx - 1, h - 20, 1, 20, Color(0.18, 0.12, 0.1), o)
+			for i in 2:
+				var wx: int = cx - 22 + i * 38
+				p4(wx, eave + 12, 8, 16, Color(0.2, 0.2, 0.25), o)
+				p4(wx + 1, eave + 13, 3, 7, Color(0.75, 0.3, 0.3), o)
+				p4(wx + 4, eave + 13, 3, 7, Color(0.3, 0.45, 0.8), o)
+				p4(wx + 1, eave + 20, 6, 7, Color(0.9, 0.75, 0.35), o)
+
+
+func x_hash(r: Rect2i) -> int:
+	return r.position.x * 7 + r.position.y * 3
+
+
 func draw_tile(ch: String, x: int, y: int) -> void:
 	var o := Vector2(x, y) * TS
+	if ch in ["H", "G", "X"]:
+		var bl := buildings()
+		var b = bl.get(Vector2i(x, y))
+		if b != null:
+			if Vector2i(x, y) == b.r.position:
+				draw_building(b)
+			return
 	var grass := Color(0.36, 0.62, 0.3)
 	var h := (x * 7 + y * 13) % 5
 	match ch:

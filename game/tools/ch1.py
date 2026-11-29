@@ -86,8 +86,8 @@ for (x, y) in road:
     if 138 <= y <= 167:
         for dx in (-1, 0, 1):
             put(x + dx, y, ",")
-for hx, hy in [(9, 141), (15, 141), (34, 142), (9, 157), (35, 157), (14, 162), (33, 162)]:
-    box(hx, hy, hx + 2, hy + 1, "H")
+for hx, hy in [(9, 141), (15, 141), (34, 142), (9, 157), (34, 157), (14, 162), (33, 162)]:
+    box(hx, hy, hx + 4, hy + 2, "H")
 box(9, 146, 17, 151, "C")
 box(8, 145, 18, 145, "F"); box(8, 152, 18, 152, "F")
 put(26, 147, "Q"); put(27, 147, "A")  # smithy
@@ -103,7 +103,7 @@ for (x, y) in road:
         for dx in (-1, 0, 1):
             put(x + dx, y, ",")
 box(30, 115, 36, 123, "X")   # the church
-put(33, 123, ",")
+put(33, 124, ",")
 for gy in range(109, 131, 3):
     for gx in range(9, 37, 3):
         if g[gy][gx] == ";" and rnd.random() < 0.8:

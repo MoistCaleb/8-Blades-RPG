@@ -32,7 +32,17 @@
   "trinket": {
    "name": "",
    "col": "#d8b04a",
-   "kind": "prop"
+   "kind": "gem"
+  },
+  "wanderer_v": {
+   "name": "???",
+   "col": "#3a2e40",
+   "glow": "#c08cff"
+  },
+  "clarent": {
+   "name": "",
+   "col": "#c8ccd8",
+   "kind": "sword"
   }
  },
  "maps": {
@@ -77,7 +87,8 @@
      "dir": "down"
     }
    },
-   "triggers": []
+   "triggers": [],
+   "amb": "rain"
   },
   "river": {
    "player": "merlin",
@@ -101,23 +112,37 @@
       4
      ]
     }
-   }
+   },
+   "amb": "water"
   },
   "homestead": {
    "player": "arthur",
-   "restart": "homestead",
+   "restart": [
+    {
+     "if": "!met_wanderer",
+     "scene": "homestead"
+    },
+    {
+     "if": "!clarent",
+     "scene": "return_home"
+    },
+    {
+     "if": "!departed",
+     "scene": "montage"
+    }
+   ],
    "tiles": [
     "TTTTT,TTTTT",
     "TT...P...TT",
     "FFFFF,FFFFF",
     "F.........F",
-    "F.........F",
+    "F.......K.F",
     "FFFFF,FFFFF",
     "...........",
     ".HHH...CCC.",
     ".HHH...CCC.",
     ".,.........",
-    "...........",
+    ".......QA..",
     "TTTTTTTTTTT"
    ],
    "npcs": {
@@ -127,6 +152,20 @@
       9
      ],
      "dir": "down"
+    },
+    "clarent": {
+     "at": [
+      8,
+      10
+     ],
+     "hidden": true
+    },
+    "trinket": {
+     "at": [
+      3,
+      10
+     ],
+     "hidden": true
     }
    },
    "triggers": [
@@ -134,7 +173,8 @@
      "y": 0,
      "scene": "to_forest"
     }
-   ]
+   ],
+   "amb": "wind"
   },
   "forest": {
    "player": "arthur",
@@ -193,7 +233,50 @@
      "scene": "clearing",
      "if": "!met_wanderer"
     }
-   ]
+   ],
+   "amb": "wind"
+  },
+  "vision": {
+   "player": "arthur",
+   "bg": "#07040c",
+   "amb": "void",
+   "tiles": [
+    "vvvvvvvvvvv",
+    "vvvvvvvvvvv",
+    "vvvvvvvvvvv",
+    "vvvvvvvvvvv",
+    "vvvvvvvvvvv",
+    "vvvvvvvvvvv",
+    "vvvvvvvvvvv",
+    "vvvvvvvvvvv",
+    "vvvvvvvvvvv"
+   ],
+   "npcs": {
+    "w1": {
+     "char": "wanderer_v",
+     "at": [
+      5,
+      2
+     ],
+     "hidden": true
+    },
+    "w2": {
+     "char": "wanderer_v",
+     "at": [
+      2,
+      4
+     ],
+     "hidden": true
+    },
+    "w3": {
+     "char": "wanderer_v",
+     "at": [
+      8,
+      4
+     ],
+     "hidden": true
+    }
+   }
   }
  },
  "scenes": {
@@ -221,23 +304,23 @@
    },
    {
     "caption": "Java. Night.",
-    "t": 1.6
+    "t": 2.08
    },
    {
     "fade": "in",
-    "t": 1.0
+    "t": 1.25
    },
    {
     "walk": "player",
     "path": "LLUUULLLUURRRRUUUU",
-    "spd": 2
+    "spd": 1.6
    },
    {
     "turn": "player",
     "dir": "down"
    },
    {
-    "wait": 0.4
+    "wait": 0.5
    },
    {
     "say": "player",
@@ -254,17 +337,18 @@
    {
     "walk": "player",
     "path": "LLLUURRRRUUUULLLUURUU",
-    "spd": 2
+    "spd": 1.6
    },
    {
     "zoom": 2.2
    },
    {
-    "wait": 0.8
+    "wait": 1.0
    },
    {
     "flash": 0.5,
-    "col": "#bfe9ff"
+    "col": "#bfe9ff",
+    "snd": "hum"
    },
    {
     "place": "forsaken",
@@ -284,7 +368,7 @@
     "from": "forsaken"
    },
    {
-    "wait": 0.6
+    "wait": 0.75
    },
    {
     "walk": "player",
@@ -306,21 +390,25 @@
     "carry": "forsaken"
    },
    {
-    "flash": 0.3
+    "flash": 0.4,
+    "snd": "boom",
+    "shake": 1.0
    },
    {
     "fall": "player"
    },
    {
-    "wait": 1.2
+    "wait": 1.5
    },
    {
     "emote": "forsaken",
     "icon": "..."
    },
    {
-    "flash": 0.4,
-    "col": "#9ff0ff"
+    "flash": 0.8,
+    "col": "#9ff0ff",
+    "snd": "boom",
+    "shake": 1.4
    },
    {
     "fade": "out",
@@ -340,11 +428,11 @@
    },
    {
     "caption": "Britannia",
-    "t": 1.5
+    "t": 1.95
    },
    {
     "fade": "in",
-    "t": 1.0
+    "t": 1.25
    },
    {
     "walk": "player",
@@ -374,7 +462,7 @@
     "dir": "down"
    },
    {
-    "wait": 0.6
+    "wait": 0.75
    },
    {
     "emote": "player",
@@ -392,7 +480,7 @@
     "zoom": 1.0
    },
    {
-    "wait": 1.2
+    "wait": 1.5
    },
    {
     "turn": "player",
@@ -413,12 +501,12 @@
    },
    {
     "fade": "out",
-    "t": 1.2
+    "t": 1.5
    },
    {
     "caption": "8 BLADES",
     "big": true,
-    "t": 3.0
+    "t": 3.9
    },
    {
     "map": "homestead"
@@ -437,11 +525,11 @@
    },
    {
     "caption": "Ten years later",
-    "t": 2.0
+    "t": 2.6
    },
    {
     "fade": "in",
-    "t": 1.0
+    "t": 1.25
    },
    {
     "say": "merlin",
@@ -457,7 +545,7 @@
     "dir": "right"
    },
    {
-    "wait": 0.4
+    "wait": 0.5
    },
    {
     "turn": "merlin",
@@ -478,14 +566,14 @@
     "zoom": 1.6
    },
    {
-    "wait": 0.8
+    "wait": 1.0
    },
    {
     "turn": "player",
     "dir": "down"
    },
    {
-    "wait": 0.6
+    "wait": 0.75
    },
    {
     "turn": "player",
@@ -498,14 +586,14 @@
   "to_forest": [
    {
     "fade": "out",
-    "t": 0.5
+    "t": 0.62
    },
    {
     "map": "forest"
    },
    {
     "fade": "in",
-    "t": 0.5
+    "t": 0.62
    }
   ],
   "practice": [
@@ -540,7 +628,7 @@
     "zoom": 1.6
    },
    {
-    "wait": 0.6
+    "wait": 0.75
    },
    {
     "emote": "player",
@@ -556,7 +644,7 @@
     "zoom": 2.0
    },
    {
-    "wait": 0.8
+    "wait": 1.0
    },
    {
     "turn": "wanderer",
@@ -580,6 +668,13 @@
     "spd": 0.4
    },
    {
+    "turn": "player",
+    "dir": "wanderer"
+   },
+   {
+    "wait": 0.62
+   },
+   {
     "say": "player",
     "face": "angry",
     "text": "This is my forest. Merlin says so."
@@ -597,7 +692,9 @@
     "icon": "?"
    },
    {
-    "flash": 0.25
+    "flash": 0.25,
+    "snd": "zap",
+    "shake": 0.6
    },
    {
     "fade": "out",
@@ -605,19 +702,19 @@
    },
    {
     "caption": "fire on a hillside temple",
-    "t": 0.6
+    "t": 0.78
    },
    {
     "caption": "a great scale, tipping",
-    "t": 0.6
+    "t": 0.78
    },
    {
     "caption": "a ring of empty thrones",
-    "t": 0.6
+    "t": 0.78
    },
    {
     "caption": "an armoured hand",
-    "t": 0.6
+    "t": 0.78
    },
    {
     "fade": "in",
@@ -634,10 +731,18 @@
     "spd": 2
    },
    {
+    "turn": "player",
+    "dir": "wanderer"
+   },
+   {
     "fall": "wanderer"
    },
    {
-    "wait": 0.6
+    "wait": 0.75
+   },
+   {
+    "turn": "player",
+    "dir": "wanderer"
    },
    {
     "rise": "wanderer"
@@ -672,6 +777,20 @@
     "hide": "trinket"
    },
    {
+    "give": "player",
+    "item": "trinket"
+   },
+   {
+    "sfx": "pop"
+   },
+   {
+    "turn": "player",
+    "dir": "wanderer"
+   },
+   {
+    "wait": 0.75
+   },
+   {
     "emote": "wanderer",
     "icon": "!"
    },
@@ -679,6 +798,13 @@
     "walk": "wanderer",
     "path": "R",
     "spd": 0.6
+   },
+   {
+    "turn": "player",
+    "dir": "wanderer"
+   },
+   {
+    "wait": 0.62
    },
    {
     "turn": "player",
@@ -705,37 +831,1128 @@
    },
    {
     "fade": "in",
-    "t": 0.8
+    "t": 1.0
    },
    {
     "turn": "wanderer",
     "dir": "down"
    },
    {
-    "wait": 1.5
+    "wait": 1.88
    },
    {
     "fade": "out",
-    "t": 1.2
+    "t": 1.5
    },
    {
     "set": "met_wanderer"
    },
    {
+    "map": "homestead",
+    "at": [
+     5,
+     0
+    ],
+    "dir": "down"
+   },
+   {
+    "save": 1
+   },
+   {
+    "goto": "return_home"
+   }
+  ],
+  "return_home": [
+   {
+    "fade": "out",
+    "t": 0
+   },
+   {
+    "place": "player",
+    "at": [
+     5,
+     0
+    ],
+    "dir": "down"
+   },
+   {
+    "place": "merlin",
+    "at": [
+     2,
+     9
+    ],
+    "dir": "down"
+   },
+   {
+    "give": "player",
+    "item": "trinket"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "zoom": 1.6,
+    "snap": true
+   },
+   {
+    "fade": "in",
+    "t": 1.25
+   },
+   {
+    "walk": "player",
+    "path": "DDDDDDDDD",
+    "spd": 1.8
+   },
+   {
+    "walk": "player",
+    "path": "LL",
+    "spd": 1.4
+   },
+   {
+    "emote": "merlin",
+    "icon": "!"
+   },
+   {
+    "turn": "merlin",
+    "dir": "player"
+   },
+   {
+    "say": "player",
+    "text": "Merlin! Merlin, look what I found!",
+    "face": "happy"
+   },
+   {
+    "say": "merlin",
+    "text": "Found? Found where? You were meant to be weeding the —"
+   },
+   {
+    "zoom": 2.4
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "emote": "merlin",
+    "icon": "!"
+   },
+   {
+    "sfx": "hum",
+    "db": -6
+   },
+   {
+    "say": "merlin",
+    "text": "Where did you get that?",
+    "face": "shock"
+   },
+   {
+    "say": "player",
+    "text": "A man in the forest. He dropped it. He looked at me like he knew me."
+   },
+   {
+    "emote": "merlin",
+    "icon": "..."
+   },
+   {
+    "zoom": 1.8
+   },
+   {
+    "walk": "merlin",
+    "path": "D",
+    "spd": 0.7
+   },
+   {
+    "turn": "merlin",
+    "dir": "left"
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "turn": "merlin",
+    "dir": "right"
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "walk": "merlin",
+    "path": "U",
+    "spd": 0.7
+   },
+   {
+    "turn": "merlin",
+    "dir": "player"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "say": "merlin",
+    "text": "Did he touch you? Did he say anything — a name, a place?",
+    "face": "sad"
+   },
+   {
+    "say": "player",
+    "text": "No. He just... stared. Then he fell over. Merlin, what is it?"
+   },
+   {
+    "say": "merlin",
+    "text": "Something that should have stayed lost.",
+    "face": "sad"
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "say": "merlin",
+    "text": "Put it down, Arthur. On the ground. Now.",
+    "face": "angry"
+   },
+   {
+    "turn": "player",
+    "dir": "down"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "give": "player",
+    "item": ""
+   },
+   {
+    "place": "trinket",
+    "near": "player",
+    "off": [
+     0,
+     1
+    ]
+   },
+   {
+    "sfx": "pop"
+   },
+   {
+    "walk": "player",
+    "path": "R"
+   },
+   {
+    "turn": "player",
+    "dir": "trinket"
+   },
+   {
+    "walk": "merlin",
+    "path": "R",
+    "spd": 0.7
+   },
+   {
+    "turn": "merlin",
+    "dir": "down"
+   },
+   {
+    "cam": [
+     3,
+     10
+    ]
+   },
+   {
+    "zoom": 2.2
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "say": "merlin",
+    "text": "Stand back."
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "flash": 0.25,
+    "col": "#c08cff",
+    "snd": "zap"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "flash": 0.7,
+    "col": "#c08cff",
+    "snd": "crack",
+    "shake": 1.2
+   },
+   {
+    "hide": "trinket"
+   },
+   {
+    "warp": 1.0
+   },
+   {
+    "sfx": "hum"
+   },
+   {
+    "emote": "player",
+    "icon": "!"
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "fade": "out",
+    "t": 0.62
+   },
+   {
+    "map": "vision",
+    "at": [
+     5,
+     7
+    ],
+    "dir": "up"
+   },
+   {
+    "warp": 1.0
+   },
+   {
+    "cam": [
+     5,
+     4
+    ]
+   },
+   {
+    "zoom": 1.8,
+    "snap": true
+   },
+   {
+    "fade": "in",
+    "t": 1.0
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "place": "w1",
+    "at": [
+     5,
+     2
+    ],
+    "dir": "down"
+   },
+   {
+    "flash": 0.3,
+    "col": "#c08cff",
+    "snd": "hum"
+   },
+   {
+    "emote": "player",
+    "icon": "!"
+   },
+   {
+    "approach": "w1",
+    "to": "player",
+    "spd": 0.5
+   },
+   {
+    "wait": 0.4
+   },
+   {
+    "say": "w1",
+    "text": "...you... before... you were — before —"
+   },
+   {
+    "flash": 0.25,
+    "col": "#c08cff",
+    "snd": "zap"
+   },
+   {
+    "hide": "w1"
+   },
+   {
+    "zoom": 1.3
+   },
+   {
+    "place": "w2",
+    "at": [
+     2,
+     4
+    ],
+    "dir": "player"
+   },
+   {
+    "place": "w3",
+    "at": [
+     8,
+     4
+    ],
+    "dir": "player"
+   },
+   {
+    "turn": "player",
+    "dir": "left"
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "turn": "player",
+    "dir": "right"
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "say": "w2",
+    "text": "the scale... the s c a l e... tipping"
+   },
+   {
+    "say": "w3",
+    "text": "EMPTY. ALL OF THEM, EMPTY."
+   },
+   {
+    "turn": "player",
+    "dir": "up"
+   },
+   {
+    "flash": 0.3,
+    "col": "#ffffff",
+    "snd": "boom",
+    "shake": 1.5
+   },
+   {
+    "hide": "w2"
+   },
+   {
+    "hide": "w3"
+   },
+   {
+    "place": "w1",
+    "near": "player",
+    "off": [
+     0,
+     -1
+    ],
+    "dir": "down"
+   },
+   {
+    "zoom": 2.8
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "say": "w1",
+    "text": "A R T H U R"
+   },
+   {
+    "flash": 0.5,
+    "col": "#ffffff",
+    "snd": "crack",
+    "shake": 1.0
+   },
+   {
+    "fade": "out",
+    "t": 0.2
+   },
+   {
+    "map": "homestead",
+    "at": [
+     4,
+     9
+    ],
+    "dir": "down"
+   },
+   {
+    "place": "merlin",
+    "at": [
+     3,
+     9
+    ],
+    "dir": "player"
+   },
+   {
+    "fall": "player"
+   },
+   {
+    "zoom": 2.2,
+    "snap": true
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "fade": "in",
+    "t": 1.5
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "say": "merlin",
+    "text": "Arthur! Arthur — look at me.",
+    "face": "shock"
+   },
+   {
+    "rise": "player"
+   },
+   {
+    "turn": "player",
+    "dir": "merlin"
+   },
+   {
+    "wait": 0.62
+   },
+   {
+    "say": "merlin",
+    "text": "What did you see?",
+    "face": "sad"
+   },
+   {
+    "say": "player",
+    "text": "Him. But wrong. There were three of him, and they all said my name.",
+    "face": "sad"
+   },
+   {
+    "emote": "merlin",
+    "icon": "..."
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "turn": "merlin",
+    "dir": "up"
+   },
+   {
+    "zoom": 1.6
+   },
+   {
+    "wait": 1.5
+   },
+   {
+    "say": "merlin",
+    "text": "Then he knows you are here. Or he will."
+   },
+   {
+    "turn": "merlin",
+    "dir": "player"
+   },
+   {
+    "say": "merlin",
+    "text": "No more weeding. Come with me."
+   },
+   {
+    "walk": "merlin",
+    "path": "DRRRURR",
+    "spd": 0.9
+   },
+   {
+    "turn": "merlin",
+    "dir": "down"
+   },
+   {
+    "approach": "player",
+    "to": "merlin"
+   },
+   {
+    "turn": "player",
+    "dir": "merlin"
+   },
+   {
+    "cam": [
+     8,
+     10
+    ]
+   },
+   {
+    "zoom": 2.2
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "say": "merlin",
+    "text": "Steel that knows who it belongs to. Old work. Hard work. Hold still and don't touch anything."
+   },
+   {
+    "swing": "merlin",
+    "snd": "clang",
+    "t": 0.7
+   },
+   {
+    "flash": 0.1,
+    "col": "#ffb050",
+    "snd": ""
+   },
+   {
+    "swing": "merlin",
+    "snd": "clang",
+    "t": 0.7
+   },
+   {
+    "flash": 0.1,
+    "col": "#ffb050",
+    "snd": ""
+   },
+   {
+    "swing": "merlin",
+    "snd": "clang",
+    "t": 0.9
+   },
+   {
+    "flash": 0.1,
+    "col": "#ffb050",
+    "snd": ""
+   },
+   {
+    "emote": "player",
+    "icon": "?"
+   },
+   {
+    "swing": "merlin",
+    "snd": "clang",
+    "t": 0.5
+   },
+   {
+    "swing": "merlin",
+    "snd": "clang",
+    "t": 0.5
+   },
+   {
+    "flash": 0.8,
+    "col": "#ff6040",
+    "snd": "hum",
+    "shake": 0.5
+   },
+   {
+    "place": "clarent",
+    "at": [
+     8,
+     10
+    ]
+   },
+   {
+    "sfx": "chime"
+   },
+   {
+    "wait": 1.25
+   },
+   {
+    "hide": "clarent"
+   },
+   {
+    "give": "merlin",
+    "item": "blade"
+   },
+   {
+    "turn": "merlin",
+    "dir": "player"
+   },
+   {
+    "wait": 0.62
+   },
+   {
+    "say": "merlin",
+    "text": "Clarent."
+   },
+   {
+    "say": "merlin",
+    "text": "It will know you are in danger before you do. Keep it close. Always."
+   },
+   {
+    "give": "merlin",
+    "item": ""
+   },
+   {
+    "give": "player",
+    "item": "blade"
+   },
+   {
+    "sfx": "chime"
+   },
+   {
+    "emote": "player",
+    "icon": "!"
+   },
+   {
+    "say": "player",
+    "text": "It's light. And... warm?",
+    "face": "happy"
+   },
+   {
+    "say": "merlin",
+    "text": "It's yours. Now you learn to use it."
+   },
+   {
+    "fade": "out",
+    "t": 1.25
+   },
+   {
+    "set": "clarent"
+   },
+   {
+    "save": 1
+   },
+   {
+    "goto": "montage"
+   }
+  ],
+  "montage": [
+   {
+    "fade": "out",
+    "t": 0
+   },
+   {
+    "place": "player",
+    "at": [
+     7,
+     4
+    ],
+    "dir": "right"
+   },
+   {
+    "give": "player",
+    "item": "blade"
+   },
+   {
+    "place": "merlin",
+    "at": [
+     5,
+     3
+    ],
+    "dir": "right"
+   },
+   {
+    "cam": [
+     7,
+     4
+    ]
+   },
+   {
+    "zoom": 2.0,
+    "snap": true
+   },
+   {
+    "fade": "in",
+    "t": 1.25
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "swing": "player",
+    "t": 0.5
+   },
+   {
+    "sfx": "thud",
+    "db": -6
+   },
+   {
+    "wait": 0.38
+   },
+   {
+    "swing": "player",
+    "t": 0.5
+   },
+   {
+    "sfx": "thud",
+    "db": -6
+   },
+   {
+    "wait": 0.38
+   },
+   {
+    "swing": "player",
+    "t": 0.5
+   },
+   {
+    "sfx": "thud",
+    "db": -6
+   },
+   {
+    "emote": "merlin",
+    "icon": "..."
+   },
+   {
+    "fade": "out",
+    "t": 0.75
+   },
+   {
+    "tint": "#ffcc5530"
+   },
+   {
+    "fade": "in",
+    "t": 0.75
+   },
+   {
+    "swing": "player",
+    "t": 0.35
+   },
+   {
+    "swing": "player",
+    "t": 0.35
+   },
+   {
+    "swing": "player",
+    "t": 0.35
+   },
+   {
+    "sfx": "thud"
+   },
+   {
+    "emote": "merlin",
+    "icon": "!"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "fade": "out",
+    "t": 0.75
+   },
+   {
+    "tint": "#ff6a2030"
+   },
+   {
+    "place": "merlin",
+    "at": [
+     7,
+     3
+    ],
+    "dir": "down"
+   },
+   {
+    "turn": "player",
+    "dir": "up"
+   },
+   {
+    "fade": "in",
+    "t": 0.75
+   },
+   {
+    "swing": "player",
+    "snd": "clang",
+    "t": 0.4
+   },
+   {
+    "back": "merlin",
+    "from": "player",
+    "spd": 2
+   },
+   {
+    "approach": "merlin",
+    "to": "player",
+    "spd": 1.5
+   },
+   {
+    "swing": "merlin",
+    "snd": "clang",
+    "t": 0.4
+   },
+   {
+    "back": "player",
+    "from": "merlin",
+    "spd": 2
+   },
+   {
+    "emote": "player",
+    "icon": "!"
+   },
+   {
+    "approach": "player",
+    "to": "merlin",
+    "spd": 1.5
+   },
+   {
+    "swing": "player",
+    "snd": "clang",
+    "t": 0.4
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "fade": "out",
+    "t": 0.75
+   },
+   {
+    "tint": "#b0d0ff38"
+   },
+   {
+    "weather": "snow"
+   },
+   {
+    "place": "player",
+    "at": [
+     6,
+     4
+    ],
+    "dir": "right"
+   },
+   {
+    "place": "merlin",
+    "at": [
+     7,
+     4
+    ],
+    "dir": "left"
+   },
+   {
+    "fade": "in",
+    "t": 0.75
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "swing": "merlin",
+    "snd": "clang",
+    "t": 0.3
+   },
+   {
+    "swing": "player",
+    "snd": "clang",
+    "t": 0.3
+   },
+   {
+    "swing": "merlin",
+    "snd": "clang",
+    "t": 0.3
+   },
+   {
+    "swing": "player",
+    "snd": "clang",
+    "t": 0.3
+   },
+   {
+    "swing": "player",
+    "snd": "clang",
+    "t": 0.3
+   },
+   {
+    "fall": "merlin"
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "emote": "player",
+    "icon": "!"
+   },
+   {
+    "rise": "merlin"
+   },
+   {
+    "say": "merlin",
+    "text": "...Again.",
+    "face": "happy"
+   },
+   {
+    "fade": "out",
+    "t": 1.5
+   },
+   {
+    "tint": ""
+   },
+   {
+    "weather": ""
+   },
+   {
+    "caption": "Six years later",
+    "t": 3.38
+   },
+   {
+    "place": "player",
+    "at": [
+     2,
+     9
+    ],
+    "dir": "down"
+   },
+   {
+    "place": "merlin",
+    "at": [
+     5,
+     6
+    ],
+    "dir": "down"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "zoom": 1.6,
+    "snap": true
+   },
+   {
+    "fade": "in",
+    "t": 1.75
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "walk": "player",
+    "path": "RRRU"
+   },
+   {
+    "turn": "player",
+    "dir": "up"
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "cam": [
+     5,
+     6
+    ]
+   },
+   {
+    "zoom": 2.2
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "say": "merlin",
+    "text": "Got everything? Bread, water, the good socks?"
+   },
+   {
+    "say": "player",
+    "text": "Yes, Merlin.",
+    "face": "happy"
+   },
+   {
+    "say": "merlin",
+    "text": "And Clarent stays on your hip. Not on a tavern table."
+   },
+   {
+    "say": "player",
+    "text": "Yes, Merlin.",
+    "face": "happy"
+   },
+   {
+    "emote": "merlin",
+    "icon": "..."
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "say": "merlin",
+    "text": "...I wish I had more answers for you.",
+    "face": "sad"
+   },
+   {
+    "say": "player",
+    "text": "Then I'll go and find them."
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "walk": "merlin",
+    "path": "L",
+    "spd": 0.7
+   },
+   {
+    "turn": "merlin",
+    "dir": "player"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "walk": "player",
+    "path": "U"
+   },
+   {
+    "turn": "player",
+    "dir": "merlin"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "say": "player",
+    "text": "I'll write.",
+    "face": "happy"
+   },
+   {
+    "say": "merlin",
+    "text": "You'll forget.",
+    "face": "happy"
+   },
+   {
+    "turn": "player",
+    "dir": "up"
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "zoom": 1.6
+   },
+   {
+    "walk": "player",
+    "path": "UUUUUU"
+   },
+   {
+    "hide": "player"
+   },
+   {
+    "cam": "merlin"
+   },
+   {
+    "zoom": 2.4
+   },
+   {
+    "wait": 1.25
+   },
+   {
+    "turn": "merlin",
+    "dir": "up"
+   },
+   {
+    "wait": 1.5
+   },
+   {
+    "emote": "merlin",
+    "icon": "..."
+   },
+   {
+    "wait": 1.25
+   },
+   {
+    "fade": "out",
+    "t": 2.0
+   },
+   {
+    "set": "departed"
+   },
+   {
     "caption": "End of the prologue.\nMore soon.",
-    "t": 3.0
+    "t": 4.55
    },
    {
     "map": "forest",
     "at": [
      5,
-     12
+     20
     ],
-    "dir": "down"
+    "dir": "up"
+   },
+   {
+    "give": "player",
+    "item": "blade"
    },
    {
     "fade": "in",
-    "t": 0.8
+    "t": 1.25
    }
   ]
  }

@@ -8,7 +8,7 @@ const MAP_Y := 60.0
 const DIRS := {"down": Vector2i(0, 1), "up": Vector2i(0, -1), "left": Vector2i(-1, 0), "right": Vector2i(1, 0)}
 const LET := {"U": "up", "D": "down", "L": "left", "R": "right"}
 const ROW := {"down": 0, "left": 1, "right": 2, "up": 3}
-const SOLID := "#TH~wGXBFOLK=CR"
+const SOLID := "#TH~wGXBFOLK=CRAQ"
 
 var data := {}
 var mdata := {}           # current map entry from story.json maps
@@ -55,10 +55,20 @@ var flash := 0.0
 var flash_col := Color.WHITE
 var hint := ""
 var hint_t := 0.0
+var warp := 0.0           # vision distortion, eases toward warp_to
+var warp_to := 0.0
+var shake := 0.0
+var tint_ov = null        # scene override of the map tint ("" = none)
+var weather = null        # scene override: "rain" | "snow" | ""
+static var SFX := {}      # procedural sounds, built once
+var sfx_pl: Array = []
+var amb_pl: AudioStreamPlayer
+var amb_id := ""
 
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
+	setup_audio()
 	Game.load_save()
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://story.json"))
 	var started: bool = Game.flags.get("started", false)
@@ -95,7 +105,15 @@ func _ready() -> void:
 	elif not started:
 		begin()
 	elif cold and mdata.has("restart"):
-		run_scene(mdata.restart)   # app reopened: replay this map's entry scene
+		# App reopened: replay this map's entry scene (or the first whose "if" holds).
+		var rs = mdata.restart
+		if rs is String:
+			run_scene(rs)
+		else:
+			for e in rs:
+				if cond(e.get("if", "")):
+					run_scene(e.scene)
+					break
 
 
 func begin() -> void:
@@ -122,6 +140,11 @@ func load_map(id: String, at = null, dir := "") -> void:
 		add_actor(id_, n.get("char", id_), n, Vector2i(n.at[0], n.at[1]), n.get("dir", "down"))
 	emotes = {}
 	cam_id = "player"
+	tint_ov = null
+	weather = null
+	warp = 0.0
+	warp_to = 0.0
+	set_amb(mdata.get("amb", ""))
 	snap_cam()
 
 
@@ -131,7 +154,8 @@ func add_actor(id: String, cid: String, n: Dictionary, tile: Vector2i, dir: Stri
 		"glow": d.get("glow", ""), "kind": d.get("kind", ""),
 		"tile": tile, "from": tile, "mv": 1.0, "dir": dir, "path": [], "show": n.get("show", ""),
 		"talk": n.get("talk", ""), "steps": 0, "spd": 1.0, "hidden": n.get("hidden", false),
-		"down": false, "fall": 0.0, "carry": n.get("carry", false)}
+		"down": false, "fall": 0.0, "carry": n.get("carry", false),
+		"item": n.get("item", ""), "swing": 0.0}
 
 
 func cond(c: String) -> bool:
@@ -167,6 +191,8 @@ func try_move(a: Dictionary, dir: String, forced := false) -> bool:
 	a.tile = t
 	a.mv = 0.0
 	a.steps += 1
+	if visible_actor(a) and (a.id == "player" or scene_id != ""):
+		play("step", -20.0)
 	return true
 
 
@@ -200,6 +226,7 @@ func next_step() -> void:
 		next_step()
 		return
 	if c.has("say"):
+		play("blip", -6.0)
 		var id: String = c.say
 		var a = actors.get(id)
 		dlg.show_line(c.get("name", a.name if a else ""), a.cid if a else "", c.get("face", "neutral"), c.text,
@@ -212,11 +239,12 @@ func next_step() -> void:
 		wait_for = c.walk
 	elif c.has("turn"):
 		var a: Dictionary = actors[c.turn]
-		a.dir = face_toward(a, actors.player) if c.dir == "player" else c.dir
+		a.dir = face_toward(a, actors[c.dir]) if actors.has(c.dir) else c.dir
 		next_step()
 	elif c.has("emote"):
-		emotes[c.emote] = [c.icon, 0.8]
-		wait_t = 0.8
+		emotes[c.emote] = [c.icon, 0.9]
+		play({"!": "pop", "?": "query"}.get(c.icon, "dots"), -4.0)
+		wait_t = 0.9
 	elif c.has("wait"):
 		wait_t = float(c.wait)
 	elif c.has("set"):
@@ -248,6 +276,10 @@ func next_step() -> void:
 	elif c.has("flash"):
 		flash = 1.0
 		flash_col = Color(c.get("col", "#ffffff"))
+		if c.get("snd", "zap") != "":
+			play(c.get("snd", "zap"))
+		if c.has("shake"):
+			shake = float(c.shake)
 		wait_t = float(c.flash)
 	elif c.has("place"):
 		var a: Dictionary = actors[c.place]
@@ -257,7 +289,7 @@ func next_step() -> void:
 		a.mv = 1.0
 		a.hidden = false
 		if c.has("dir"):
-			a.dir = face_toward(a, actors.player) if c.dir == "player" else c.dir
+			a.dir = face_toward(a, actors[c.dir]) if actors.has(c.dir) else c.dir
 		next_step()
 	elif c.has("hide"):
 		actors[c.hide].hidden = true
@@ -297,12 +329,38 @@ func next_step() -> void:
 		next_step()
 	elif c.has("fall"):
 		actors[c.fall].down = true
-		wait_t = 0.6
+		play("thud")
+		wait_t = 0.7
 	elif c.has("rise"):
 		actors[c.rise].down = false
 		wait_t = 0.4
 	elif c.has("carry"):
 		actors[c.carry].carry = c.get("v", true)
+		next_step()
+	elif c.has("sfx"):
+		play(c.sfx, float(c.get("db", 0.0)))
+		next_step()
+	elif c.has("shake"):
+		shake = float(c.shake)
+		next_step()
+	elif c.has("give"):
+		actors[c.give].item = c.get("item", "")
+		next_step()
+	elif c.has("swing"):
+		actors[c.swing].swing = 1.0
+		play(c.get("snd", "whoosh"))
+		wait_t = float(c.get("t", 0.45))
+	elif c.has("warp"):
+		warp_to = float(c.warp)
+		next_step()
+	elif c.has("tint"):
+		tint_ov = c.tint
+		next_step()
+	elif c.has("weather"):
+		weather = c.weather
+		next_step()
+	elif c.has("save"):
+		Game.save()
 		next_step()
 	elif c.has("hint"):
 		hint = c.hint
@@ -403,6 +461,9 @@ func _process(delta: float) -> void:
 	for id in actors:
 		var a: Dictionary = actors[id]
 		a.fall = move_toward(a.fall, 1.0 if a.down else 0.0, delta * 3.0)
+		a.swing = maxf(a.swing - delta * 3.0, 0.0)
+	warp = move_toward(warp, warp_to, delta * 1.5)
+	shake = maxf(shake - delta * 1.5, 0.0)
 	zoom = lerpf(zoom, zoom_to, minf(delta * 3.0, 1.0))
 	cam = cam.lerp(cam_target(), minf(delta * 6.0, 1.0))
 	var p: Dictionary = actors.player
@@ -509,23 +570,35 @@ func map_x() -> float:
 func _draw() -> void:
 	var vs := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vs), Color(mdata.get("bg", "#21382a")))
-	var base := Transform2D(0.0, Vector2(zoom, zoom), 0.0, origin() + FOCUS - cam * zoom)
+	var jit := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 18.0
+	var base := Transform2D(0.0, Vector2(zoom, zoom), 0.0, origin() + FOCUS - cam * zoom + jit)
 	draw_set_transform_matrix(base)
 	for y in map.size():
+		if warp > 0.0:
+			draw_set_transform_matrix(base * Transform2D(0.0, Vector2(wob(y), 0)))
 		for x in map[y].length():
 			draw_tile(map[y][x], x, y)
+	draw_set_transform_matrix(base)
 	var order: Array = actors.values().filter(visible_actor)
 	order.sort_custom(func(a, b): return a.tile.y < b.tile.y)
 	for a in order:
+		var ab: Transform2D = base * Transform2D(0.0, Vector2(wob(a.tile.y), 0)) if warp > 0.0 else base
 		if a.fall > 0.0:
 			var piv := apos(a) + Vector2(TS / 2.0, TS - 6.0)
-			draw_set_transform_matrix(base * Transform2D(0.0, piv) * Transform2D(a.fall * PI / 2.0, Vector2.ZERO) * Transform2D(0.0, -piv))
-			draw_actor(a)
-			draw_set_transform_matrix(base)
+			draw_set_transform_matrix(ab * Transform2D(0.0, piv) * Transform2D(a.fall * PI / 2.0, Vector2.ZERO) * Transform2D(0.0, -piv))
 		else:
-			draw_actor(a)
-	if mdata.has("tint"):
-		draw_rect(Rect2(-2000, -2000, 5000, 8000), Color(mdata.tint))
+			draw_set_transform_matrix(ab)
+		draw_actor(a)
+		if a.swing > 0.0:
+			var sc := apos(a) + Vector2(TS / 2.0, TS / 2.0 - 16.0)
+			var ang := Vector2(DIRS[a.dir]).angle()
+			draw_arc(sc, 58.0, ang - 1.1, ang + 1.1, 16, Color(1, 1, 1, a.swing * 0.85), 6.0)
+	draw_set_transform_matrix(base)
+	var tn = tint_ov if tint_ov != null else mdata.get("tint", "")
+	if tn != "":
+		draw_rect(Rect2(-2000, -2000, 5000, 8000), Color(tn))
+	if warp > 0.0:
+		draw_rect(Rect2(-2000, -2000, 5000, 8000), Color(0.55, 0.2, 0.85, warp * (0.18 + 0.08 * sin(clock * 11.0))))
 	for a in order:
 		if a.glow != "" and a.fall == 0.0:
 			var b := apos(a) + Vector2(0, -32)
@@ -534,7 +607,13 @@ func _draw() -> void:
 				"down": p4(5, 6, 1, 2, g, b); p4(10, 6, 1, 2, g, b)
 				"left": p4(4, 6, 1, 2, g, b)
 				"right": p4(11, 6, 1, 2, g, b)
-	if mdata.get("rain", false):
+	var wx = weather if weather != null else ("rain" if mdata.get("rain", false) else "")
+	if wx == "snow":
+		for i in 70:
+			var sx := fmod(i * 97.3 + sin(clock * 0.8 + i) * 30.0 + 2000.0, map[0].length() * TS)
+			var sy := fmod(i * 211.7 + clock * 90.0, 1400.0) + cam.y - 700
+			draw_rect(Rect2(sx, sy, 6, 6), Color(1, 1, 1, 0.8))
+	if wx == "rain":
 		for i in 60:
 			var rx := fmod(i * 97.3 + clock * 60.0, map[0].length() * TS)
 			var ry := fmod(i * 211.7 + clock * 900.0, 1400.0) + cam.y - 700
@@ -701,6 +780,22 @@ func draw_tile(ch: String, x: int, y: int) -> void:
 			p4(0, 0, 16, 16, grass, o)
 			p4(0, 6, 16, 6, Color(0.42, 0.28, 0.16), o)
 			p4(0, 6, 16, 1, Color(0.55, 0.38, 0.22), o)
+		"A":   # anvil
+			p4(0, 0, 16, 16, grass, o)
+			p4(5, 9, 6, 6, Color(0.3, 0.3, 0.34), o)
+			p4(2, 5, 12, 4, Color(0.45, 0.46, 0.52), o)
+			p4(2, 5, 12, 1, Color(0.7, 0.72, 0.78), o)
+		"Q":   # forge
+			p4(0, 0, 16, 16, grass, o)
+			p4(1, 3, 14, 12, Color(0.4, 0.3, 0.28), o)
+			p4(3, 6, 10, 6, Color(0.15, 0.08, 0.06), o)
+			var fl := int(clock * 8.0) % 3
+			p4(4 + fl, 8, 6, 4, Color(1.0, 0.45, 0.1), o)
+			p4(6, 9 - fl % 2, 3, 3, Color(1.0, 0.85, 0.3), o)
+		"v":   # vision void
+			p4(0, 0, 16, 16, Color(0.08, 0.05, 0.12), o)
+			if (x * 5 + y * 3) % 7 == 0:
+				p4((x * 3) % 14, (y * 5) % 14, 1, 1, Color(0.75, 0.6, 1.0, 0.5 + 0.5 * sin(clock * 3.0 + x)), o)
 		"K":   # stump
 			p4(0, 0, 16, 16, grass, o)
 			p4(4, 6, 8, 8, Color(0.42, 0.28, 0.16), o)
@@ -728,7 +823,7 @@ func sheet(id: String) -> Texture2D:
 
 
 func draw_actor(a: Dictionary) -> void:
-	var o := apos(a)
+	var o := apos(a) + Vector2(DIRS[a.dir]) * sin(a.swing * PI) * 14.0
 	var walking: bool = a.mv < 1.0
 	var frame := 0
 	if walking:
@@ -741,10 +836,20 @@ func draw_actor(a: Dictionary) -> void:
 		var src := Rect2(frame * fw, ROW[a.dir] * fh, fw, fh)
 		draw_texture_rect_region(tex, Rect2(o + Vector2(TS / 2.0 - fw * 2.0, TS - fh * 4.0), Vector2(fw, fh) * 4.0), src)
 		draw_bundle(a, o + Vector2(0, -32))
+		draw_item(a, o + Vector2(0, -32))
 		return
 	# Placeholder 16x24 figure, standing on its tile.
 	var b := o + Vector2(0, -32 - (4 if walking and a.mv < 0.5 else 0))
 	var col: Color = a.col
+	if a.kind == "sword":   # blade lying flat
+		p4(2, 10, 10, 2, col, o)
+		p4(12, 8, 1, 6, Color(0.6, 0.1, 0.15), o)
+		p4(13, 10, 2, 2, Color(0.4, 0.25, 0.15), o)
+		return
+	if a.kind == "gem":
+		p4(6, 9, 4, 4, col, o)
+		p4(7, 9, 2, 1, col.lightened(0.5), o)
+		return
 	if a.kind == "prop":
 		p4(3, 9, 10, 6, col, o)
 		p4(3, 9, 10, 2, col.lightened(0.25), o)
@@ -766,6 +871,7 @@ func draw_actor(a: Dictionary) -> void:
 		"up":
 			p4(4, 3, 8, 6, col.darkened(0.3), b)
 	draw_bundle(a, b)
+	draw_item(a, b)
 
 
 func draw_bundle(a: Dictionary, b: Vector2) -> void:
@@ -775,3 +881,129 @@ func draw_bundle(a: Dictionary, b: Vector2) -> void:
 	var x := 5 if a.dir == "down" else (2 if a.dir == "left" else 8)
 	p4(x, 11, 6, 5, Color(0.93, 0.9, 0.8), b)
 	p4(x + 1, 11, 3, 3, Color(0.95, 0.78, 0.62), b)
+
+
+func draw_item(a: Dictionary, b: Vector2) -> void:
+	# Held item: "blade" (Clarent, at the hip) or "trinket" (in hand).
+	if a.item == "blade":
+		var x: int = {"down": 12, "up": 3, "left": 7, "right": 8}[a.dir]
+		p4(x, 13, 1, 9, Color(0.82, 0.84, 0.9), b)
+		p4(x - 1, 12, 3, 1, Color(0.6, 0.1, 0.15), b)
+		p4(x, 10, 1, 2, Color(0.4, 0.25, 0.15), b)
+	elif a.item == "trinket" and a.dir != "up":
+		var x2 := 11 if a.dir != "left" else 2
+		p4(x2, 15, 3, 3, Color(0.85, 0.69, 0.29), b)
+
+
+func wob(y: float) -> float:
+	return sin(clock * 3.0 + y * 0.8) * warp * 26.0
+
+
+# ---------- sound (procedural, no files) ----------
+
+func setup_audio() -> void:
+	for i in 5:
+		var pl := AudioStreamPlayer.new()
+		add_child(pl)
+		sfx_pl.append(pl)
+	amb_pl = AudioStreamPlayer.new()
+	amb_pl.volume_db = -10.0
+	add_child(amb_pl)
+	if not SFX.is_empty():
+		return
+	var lens := {"boom": 1.8, "zap": 0.7, "crack": 0.9, "thud": 0.35, "pop": 0.09, "query": 0.18, "dots": 0.3,
+		"blip": 0.05, "step": 0.05, "whoosh": 0.25, "clang": 0.6, "chime": 1.4, "hum": 1.6}
+	for id in lens:
+		SFX[id] = synth(id, lens[id], false)
+	for id in ["rain", "water", "wind", "void"]:
+		SFX[id] = synth(id, 2.0, true)
+
+
+func synth(id: String, dur: float, loop: bool) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(dur * rate)
+	var data_ := PackedByteArray()
+	data_.resize(n * 2)
+	var st := [0.0, 0.0]
+	for i in n:
+		var v := clampf(sample(id, float(i) / rate, float(i) / n, st), -1.0, 1.0)
+		data_.encode_s16(i * 2, int(v * 32000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data_
+	if loop:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = n
+	return w
+
+
+func sample(id: String, t: float, k: float, st: Array) -> float:
+	var n := randf_range(-1.0, 1.0)
+	match id:
+		"boom":
+			st[0] += (n - st[0]) * 0.08
+			return st[0] * 4.0 * exp(-k * 4.0) + sin(TAU * 45.0 * t * (1.0 - k * 0.4)) * exp(-k * 3.0) * 0.7
+		"zap":
+			return sin(TAU * (500.0 * t + 900.0 * t * t)) * (0.6 + 0.4 * sin(TAU * 18.0 * t)) * pow(1.0 - k, 2.0) * 0.4 + n * 0.06 * (1.0 - k)
+		"crack":
+			st[0] = n if randf() < 0.015 else st[0] * 0.996
+			return (st[0] * 0.8 + (sin(TAU * 2200.0 * t) + sin(TAU * 3100.0 * t)) * 0.15) * pow(1.0 - k, 2.0)
+		"thud":
+			st[0] += (n - st[0]) * 0.1
+			return (st[0] * 2.5 + sin(TAU * 70.0 * t)) * pow(1.0 - k, 3.0) * 0.8
+		"pop":
+			return sin(TAU * lerpf(700.0, 1300.0, k) * t) * (1.0 - k) * 0.35
+		"query":
+			return sin(TAU * (500.0 if k < 0.5 else 750.0) * t) * (1.0 - fmod(k * 2.0, 1.0)) * 0.3
+		"dots":
+			return sin(TAU * 260.0 * t) * sin(k * PI) * 0.25
+		"blip":
+			return signf(sin(TAU * 440.0 * t)) * (1.0 - k) * 0.1
+		"step":
+			st[0] += (n - st[0]) * 0.3
+			return st[0] * (1.0 - k) * 0.6
+		"whoosh":
+			st[0] += (n - st[0]) * 0.25
+			st[1] += (st[0] - st[1]) * 0.25
+			return (st[0] - st[1]) * sin(k * PI) * 2.5
+		"clang":
+			return (sin(TAU * 1250.0 * t) + sin(TAU * 1870.0 * t) * 0.6 + sin(TAU * 2630.0 * t) * 0.4) * pow(1.0 - k, 3.0) * 0.35 + n * 0.3 * pow(1.0 - k, 12.0)
+		"chime":
+			return (sin(TAU * 880.0 * t) + sin(TAU * 1320.0 * t) * 0.5 + sin(TAU * 1760.0 * t) * 0.25) * exp(-k * 4.0) * 0.3
+		"hum", "void":
+			var e := sin(k * PI) if id == "hum" else 1.0
+			return (sin(TAU * 110.0 * t) + sin(TAU * 113.0 * t) + sin(TAU * 55.0 * t) * 0.8) * 0.18 * e * (0.8 + 0.2 * sin(TAU * 0.5 * t))
+		"rain":
+			st[0] += (n - st[0]) * 0.5
+			return (n - st[0]) * 0.45
+		"water":
+			st[0] += (n - st[0]) * 0.03
+			return st[0] * 3.0 * (0.7 + 0.3 * sin(TAU * 0.5 * t))
+		"wind":
+			st[0] += (n - st[0]) * 0.01
+			return st[0] * 5.0 * (0.6 + 0.4 * sin(TAU * 0.5 * t))
+	return 0.0
+
+
+func play(id: String, db := 0.0) -> void:
+	if not SFX.has(id):
+		return
+	var pl: AudioStreamPlayer = sfx_pl[0]
+	for p_ in sfx_pl:
+		if not p_.playing:
+			pl = p_
+			break
+	pl.stream = SFX[id]
+	pl.volume_db = db
+	pl.play()
+
+
+func set_amb(id: String) -> void:
+	if id == amb_id:
+		return
+	amb_id = id
+	amb_pl.stop()
+	if SFX.has(id):
+		amb_pl.stream = SFX[id]
+		amb_pl.play()

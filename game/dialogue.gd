@@ -7,7 +7,7 @@ signal done
 
 const BOX := Rect2(16, 990, 688, 270)
 const PORT := Rect2(40, 1040, 144, 144)
-const CPS := 45.0   # characters per second
+const CPS := 32.0   # characters per second
 
 var active := false
 var who := ""

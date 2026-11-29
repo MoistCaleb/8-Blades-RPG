@@ -71,12 +71,37 @@ var press_t := 0.0
 var pend_age := 0.0
 var floats: Array = []
 var shake := 0.0
+# juice
+var hitstop := 0.0
+var e_flash := 0.0
+var e_kb := 0.0
+var sparks: Array = []
+var rings: Array = []
+var streak := 0
+var sfx := {}
+var players: Array = []
+# music: 16th-note sequencer whose tempo follows the combo
+const BPM := 112.0
+const CHORDS := [0, -4, 3, -2]  # Am F C G, semitones from A
+var mus := {}
+var step_t := 0.0
+var step := 0
 var font: Font
 
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
 	randomize()
+	build_sfx()
+	for i in 6:
+		var pl := AudioStreamPlayer.new()
+		add_child(pl)
+		players.append(pl)
+	for k in ["kick", "snare", "hat", "bass", "lead"]:
+		var mp := AudioStreamPlayer.new()
+		mp.volume_db = -9.0 if k != "hat" else -15.0
+		add_child(mp)
+		mus[k] = mp
 
 
 func origin() -> Vector2:
@@ -88,6 +113,7 @@ func origin() -> Vector2:
 
 func reset() -> void:
 	p_hp = P_MAX
+	streak = 0
 	e_hp = E_MAX
 	shields = SHIELD_MAX
 	weak = ["wind", "fire"]
@@ -162,7 +188,22 @@ func resolve_attack() -> void:
 
 
 func _process(delta: float) -> void:
-	t += delta
+	e_flash = maxf(e_flash - delta, 0.0)
+	e_kb = maxf(e_kb - delta * 300.0, 0.0)
+	for sp in sparks:
+		sp.t += delta
+		sp.p += sp.v * delta
+		sp.v *= 0.9
+	sparks = sparks.filter(func(sp): return sp.t < 0.35)
+	for rg in rings:
+		rg.t += delta
+	rings = rings.filter(func(rg): return rg.t < 0.4)
+	music(delta)
+	if hitstop > 0.0:
+		hitstop -= delta
+		queue_redraw()
+		return
+	t += delta * speed()
 	shake = maxf(shake - delta * 40.0, 0.0)
 	dodged_flash = maxf(dodged_flash - delta, 0.0)
 	for f in floats:
@@ -182,6 +223,8 @@ func _process(delta: float) -> void:
 					tap_attack(press_t)
 			elif t > RING_TIME:
 				add_float("Miss", ENEMY_POS + Vector2(0, -150), Color(0.7, 0.7, 0.7))
+				streak = 0
+				play("miss")
 				end_player_turn()
 		S.E_WAIT:
 			if t >= 0.6:
@@ -235,6 +278,8 @@ func tap_attack(tt: float, act := "") -> void:
 		label = "Good"
 	else:
 		add_float("Miss", ENEMY_POS + Vector2(0, -150), Color(0.7, 0.7, 0.7))
+		streak = 0
+		play("miss")
 		end_player_turn()
 		return
 
@@ -251,9 +296,17 @@ func tap_attack(tt: float, act := "") -> void:
 		mult *= 1.3
 	if broken_turns > 0:
 		mult *= 2.0
+	if label == "PERFECT":
+		streak += 1
+	mult *= 1.0 + 0.05 * mini(streak, 10)
 	var dmg := int(round(b.dmg * mult))
 	e_hp -= dmg
 	shake = 6.0 if hit == 3 else 3.0
+	hitstop = 0.09 if hit == 3 else (0.06 if label == "PERFECT" else 0.035)
+	e_flash = 0.1
+	e_kb = 30.0 if hit == 3 else 16.0
+	burst(ENEMY_POS + Vector2(randf_range(-40, 40), randf_range(-40, 20)), b.col, 14 if label == "PERFECT" else 8)
+	play("whoosh" if act == "throw" else "slash", 1.0 + 0.08 * hit + 0.02 * mini(streak, 10))
 	add_float("%s%s  %d" % [{"": "", "throw": "Throw ", "recall": "Recall "}[act], label, dmg], ENEMY_POS + Vector2(randf_range(-60, 60), -150), b.col)
 
 	var chip := 0
@@ -267,6 +320,10 @@ func tap_attack(tt: float, act := "") -> void:
 			shields = 0
 			broken_turns = 2
 			shake = 14.0
+			hitstop = 0.18
+			play("clang", 0.8)
+			rings.append({"p": ENEMY_POS, "c": Color(1, 1, 1), "t": 0.0})
+			burst(ENEMY_POS, Color(0.8, 0.85, 1), 24)
 			add_float("BREAK!", ENEMY_POS + Vector2(0, 40), Color(1, 1, 1))
 
 	last_blade = blade
@@ -304,14 +361,21 @@ func can_throw() -> bool:
 
 func dodge(dir: float) -> void:
 	dodged_flash = 0.3
+	play("whoosh", 1.3)
 	dodge_dir = dir
 	add_float("Dodge!", ARTHUR_POS + Vector2(0, -130), Color(0.5, 1, 0.6))
 	resolve_attack()
 
 
 func parry() -> void:
+	streak += 1
 	e_hp -= PARRY_DMG
 	shake = 8.0
+	hitstop = 0.12
+	e_flash = 0.1
+	play("clang", 1.2)
+	rings.append({"p": ARTHUR_POS + Vector2(0, -40), "c": Color(1, 0.9, 0.3), "t": 0.0})
+	burst(ARTHUR_POS + Vector2(0, -80), Color(1, 0.9, 0.3), 16)
 	add_float("PARRY!  %d" % PARRY_DMG, ARTHUR_POS + Vector2(0, -130), Color(1, 0.95, 0.4))
 	if e_hp <= 0:
 		e_hp = 0
@@ -324,6 +388,7 @@ func parry() -> void:
 func too_early() -> void:
 	if not early:
 		early = true
+		streak = 0
 		add_float("Too early!", ARTHUR_POS + Vector2(0, -130), Color(1, 0.6, 0.4))
 
 
@@ -331,6 +396,10 @@ func take_hit() -> void:
 	var dmg: int = ATTACKS[kind][1]
 	p_hp -= dmg
 	shake = 16.0 if kind == "unblock" else 10.0
+	hitstop = 0.08
+	streak = 0
+	play("hurt")
+	burst(ARTHUR_POS + Vector2(0, -20), Color(1, 0.3, 0.3), 10)
 	add_float("-%d" % dmg, ARTHUR_POS + Vector2(0, -120), Color(1, 0.35, 0.35))
 	if p_hp <= 0:
 		p_hp = 0
@@ -414,6 +483,90 @@ func on_swipe(d: Vector2) -> void:
 			too_early()
 
 
+func speed() -> float:
+	# Higher combo = slightly faster battle (harder) but more damage per hit.
+	return 1.0 + 0.03 * mini(streak, 10)
+
+
+func music(delta: float) -> void:
+	if state in [S.INTRO, S.WIN, S.LOSE]:
+		return
+	step_t += delta * BPM / 15.0 * speed()
+	while step_t >= 1.0:
+		step_t -= 1.0
+		step = (step + 1) % 64
+		var s16 := step % 16
+		var root: int = CHORDS[step / 16]
+		var player_turn := state in [S.P_GAP, S.P_RING, S.P_FLY]
+		var hype := streak >= 5 or broken_turns > 0
+		var tense := state in [S.E_WINDUP, S.E_FEINT, S.E_STRIKE]
+		if s16 % 4 == 0 and (player_turn or s16 % 8 == 0 or tense):
+			note("kick")
+		if s16 % 8 == 4 and not tense:
+			note("snare")
+		if (s16 % 2 == 0 or hype) and not tense:
+			note("hat")
+		if tense:
+			if s16 % 2 == 0:
+				note("bass", root)  # pulsing pedal during wind-ups
+		elif s16 in [0, 3, 6, 10, 12]:
+			note("bass", root + (12 if s16 == 6 else 0))
+		if hype and player_turn:
+			note("lead", root + 12 + ([0, 3, 7, 12] if root == 0 else [0, 4, 7, 12])[s16 % 4])
+
+
+func note(k: String, semi := 0) -> void:
+	var mp: AudioStreamPlayer = mus[k]
+	mp.stream = sfx["m_" + k]
+	mp.pitch_scale = pow(2.0, semi / 12.0)
+	mp.play()
+
+
+func burst(p: Vector2, c: Color, n: int) -> void:
+	for i in n:
+		var a := randf() * TAU
+		sparks.append({"p": p, "v": Vector2(cos(a), sin(a)) * randf_range(300, 900), "c": c, "t": 0.0})
+
+
+func play(name: String, pitch := 1.0) -> void:
+	for pl in players:
+		if not pl.playing:
+			pl.stream = sfx[name]
+			pl.pitch_scale = pitch * randf_range(0.96, 1.04)
+			pl.play()
+			return
+
+
+func build_sfx() -> void:
+	# Tiny procedural sounds so no audio files are needed.
+	sfx.slash = tone(0.12, func(x, k): return randf_range(-1, 1) * (1 - k) * 0.6 + sin(x * TAU * lerpf(900, 300, k)) * (1 - k) * 0.4)
+	sfx.whoosh = tone(0.22, func(x, k): return randf_range(-1, 1) * sin(k * PI) * 0.5)
+	sfx.clang = tone(0.4, func(x, k): return (sin(x * TAU * 1250) + sin(x * TAU * 1870) * 0.6 + sin(x * TAU * 2630) * 0.4) * pow(1 - k, 3) * 0.4)
+	sfx.hurt = tone(0.2, func(x, k): return signf(sin(x * TAU * lerpf(160, 60, k))) * (1 - k) * 0.5)
+	sfx.m_kick = tone(0.18, func(x, k): return sin(TAU * (50 * x + 120 * (1 - exp(-x * 30)) / 30.0)) * pow(1 - k, 2))
+	sfx.m_snare = tone(0.14, func(x, k): return (randf_range(-1, 1) * 0.7 + sin(x * TAU * 190) * 0.3) * pow(1 - k, 3))
+	sfx.m_hat = tone(0.04, func(x, k): return randf_range(-1, 1) * (1 - k) * 0.5)
+	sfx.m_bass = tone(0.2, func(x, k): return (fmod(x * 110.0, 1.0) * 2 - 1) * (1 - k * k) * 0.5)
+	sfx.m_lead = tone(0.1, func(x, k): return signf(sin(x * TAU * 440)) * (1 - k) * 0.25)
+	sfx.miss = tone(0.12, func(x, k): return sin(x * TAU * lerpf(300, 200, k)) * (1 - k) * 0.35)
+
+
+func tone(dur: float, f: Callable) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(dur * rate)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var x := float(i) / rate
+		var v: float = clampf(f.call(x, float(i) / n), -1.0, 1.0)
+		data.encode_s16(i * 2, int(v * 32000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
+
+
 func sword(p: Vector2, ang: float, col: Color, sc := 1.0) -> void:
 	# Blade centered on p, pointing along ang.
 	var d := Vector2(cos(ang), sin(ang))
@@ -463,6 +616,9 @@ func _draw() -> void:
 	elif state == S.E_STRIKE:
 		ec = Color(0.9, 0.2, 0.2)
 		ep.y += 40
+	ep.y -= e_kb
+	if e_flash > 0.0:
+		ec = ec.lerp(Color(1, 1, 1), e_flash / 0.1)
 	if kind == "unblock" and state in [S.E_WINDUP, S.E_STRIKE]:
 		draw_arc(ep, 140 + sin(t * 20.0) * 8.0, 0, TAU, 48, Color(1, 0.15, 0.15, 0.8), 10)
 	draw_circle(ep, 110, ec)
@@ -560,6 +716,17 @@ func _draw() -> void:
 		txt(b.el, Vector2(cx, r.position.y + 92), 22, b.col, r.size.x)
 		if broken_turns == 0 and b.el in weak:
 			txt("WEAK", Vector2(cx, r.position.y + 124), 20, Color(1, 1, 1), r.size.x)
+
+	# Sparks, rings, combo
+	for sp in sparks:
+		var a: float = 1.0 - sp.t / 0.35
+		draw_line(sp.p, sp.p - sp.v * 0.03, Color(sp.c, a), 5)
+	for rg in rings:
+		var k: float = rg.t / 0.4
+		draw_arc(rg.p, 40 + k * 220, 0, TAU, 48, Color(rg.c, 1 - k), 10 * (1 - k) + 2)
+	if streak >= 2:
+		txt("x%d COMBO" % streak, Vector2(600, 300), 34, Color(1, 0.9, 0.4))
+		txt("+%d%% dmg" % (5 * mini(streak, 10)), Vector2(600, 334), 22, Color(1, 0.9, 0.4, 0.8))
 
 	# Floating text
 	for f in floats:

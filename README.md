@@ -11,3 +11,5 @@ Mobile 2D RPG built in Godot 4.4 (`game/`). Every push to `main` exports a web b
   - **Feint:** a fake lunge with no **!**. Don't bite.
   - **Flurry:** 3 fast strikes, dodge each.
   - **Unblockable:** red aura, hits hard. Swipe sideways when it strikes; taps do nothing.
+- **Combo:** each Perfect or Parry adds +1 (miss, early tap or getting hit resets). +5% damage and +3% battle speed per combo, up to x10.
+- **Juice:** hit-stop, flashes, sparks, procedural SFX, and a procedural soundtrack whose tempo follows your combo and shifts with the battle (tense pulse on wind-ups, lead arpeggio at x5+ or Break).

@@ -3,7 +3,7 @@
 Mobile 2D RPG built in Godot 4.4 (`game/`). Every push to `main` exports a web build to GitHub Pages, playable in Safari on iPhone (Share → Add to Home Screen for full screen).
 
 ## Battle prototype
-- **Your turn:** tap when the shrinking ring meets the circle (Perfect / Good / Miss). Rings land on the music's beat (the kick drum), one per beat; the circle thumps on each beat. Up to 4 hits; the 4th is heavy.
+- **Your turn:** tap when the shrinking ring meets the circle (Perfect / Good / Miss). Rings land on the music's beat (the kick drum), one per beat; the circle thumps on each beat. Rings follow the beat as heard (output latency compensated); "Sync audio" on the title screen calibrates the offset for your device. Up to 4 hits; the 4th is heavy.
 - **Switch blades** by tapping the blade bar between hits (+20% on a switched hit).
 - **Break:** hits with a blade the enemy is weak to chip its shield (Perfect = 2). At 0 the enemy is stunned and takes x2 damage for two of your turns.
 - **Blade throw:** swipe UP on the ring instead of tapping. +30% damage, chips 1 shield, and the blade sticks in the enemy (unusable). Swipe on a later ring to rip it back out for another +30% pierce hit.

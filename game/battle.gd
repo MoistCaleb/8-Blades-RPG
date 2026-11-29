@@ -36,7 +36,7 @@ const BLADES := [
 ]
 const EL_COL := {"light": Color(1.0, 0.85, 0.3), "wind": Color(0.4, 0.9, 0.7), "fire": Color(1.0, 0.45, 0.2)}
 
-enum S { INTRO, P_GAP, P_RING, P_FLY, E_WAIT, E_WINDUP, E_FEINT, E_STRIKE, E_GAP, WIN, LOSE }
+enum S { INTRO, P_GAP, P_RING, P_FLY, E_WAIT, E_WINDUP, E_FEINT, E_STRIKE, E_GAP, WIN, LOSE, CALIB }
 
 const ENEMY_POS := Vector2(360, 380)
 const ARTHUR_POS := Vector2(360, 820)
@@ -83,7 +83,10 @@ var players: Array = []
 const BPM := 112.0
 const CHORDS := [0, -4, 3, -2]  # Am F C G, semitones from A
 var mus := {}
-var mbeat := 0.0            # music clock, in beats
+var mbeat := 0.0            # music clock, in beats (when notes are triggered)
+var calib := 0.0            # extra audio delay in seconds, from the sync screen
+var cal_taps: Array = []
+const SYNC_BTN := Rect2(160, 860, 400, 90)
 var step := 0               # absolute 16th-note count
 var font: Font
 
@@ -92,6 +95,9 @@ func _ready() -> void:
 	font = ThemeDB.fallback_font
 	randomize()
 	build_sfx()
+	var cf := ConfigFile.new()
+	if cf.load("user://sync.cfg") == OK:
+		calib = cf.get_value("audio", "calib", 0.0)
 	for i in 6:
 		var pl := AudioStreamPlayer.new()
 		add_child(pl)
@@ -128,7 +134,7 @@ func start_player_turn() -> void:
 	last_blade = -1
 	pending = false
 	state = S.P_GAP
-	target = ceilf(mbeat) + 1.0  # first ring lands on the next full beat after a lead-in
+	target = ceilf(hb()) + 1.0  # first ring lands on the next full beat after a lead-in
 
 
 func end_player_turn() -> void:
@@ -211,7 +217,7 @@ func _process(delta: float) -> void:
 
 	match state:
 		S.P_GAP:
-			if mbeat >= target - 1.0:  # ring takes one beat to close
+			if hb() >= target - 1.0:  # ring takes one beat to close
 				state = S.P_RING
 		S.P_RING:
 			if pending:
@@ -219,7 +225,7 @@ func _process(delta: float) -> void:
 				if pend_age > 0.4:
 					pending = false
 					tap_attack(press_t)
-			elif mbeat > target + GOOD:
+			elif hb() > target + GOOD:
 				add_float("Miss", ENEMY_POS + Vector2(0, -150), Color(0.7, 0.7, 0.7))
 				streak = 0
 				play("miss")
@@ -436,6 +442,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	swipe_done = false
 	var p: Vector2 = event.position - origin()
 
+	if state == S.CALIB:
+		calib_tap()
+		return
+	if state == S.INTRO and SYNC_BTN.has_point(p):
+		state = S.CALIB
+		cal_taps.clear()
+		return
 	if state == S.INTRO or ((state == S.WIN or state == S.LOSE) and t > 0.8):
 		reset()
 		return
@@ -452,7 +465,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		S.P_RING:
 			if not pending:
 				pending = true
-				press_t = mbeat
+				press_t = hb()
 				pend_age = 0.0
 		S.E_WINDUP, S.E_FEINT:
 			if kind != "unblock":
@@ -486,6 +499,29 @@ func speed() -> float:
 	return 1.0 + 0.03 * mini(streak, 10)
 
 
+func calib_tap() -> void:
+	var b := hb()
+	var off := b - roundf(b)  # beats; + means you tapped after the heard kick
+	cal_taps.append(off)
+	if cal_taps.size() < 10:
+		return
+	var v := cal_taps.slice(2)  # ignore the first taps while you find the beat
+	v.sort()
+	var med: float = (v[3] + v[4]) / 2.0
+	calib = clampf(calib + med * 60.0 / BPM, -0.2, 0.5)
+	var cf := ConfigFile.new()
+	cf.set_value("audio", "calib", calib)
+	cf.save("user://sync.cfg")
+	add_float("Synced: %+d ms" % int(calib * 1000), Vector2(360, 760), Color(0.6, 1, 0.7))
+	state = S.INTRO
+
+
+func hb() -> float:
+	# Beat position as the player HEARS it: trails mbeat by the audio output delay.
+	var lat := clampf(AudioServer.get_output_latency(), 0.0, 0.3) + calib
+	return mbeat - lat * BPM / 60.0 * speed()
+
+
 func music(delta: float) -> void:
 	mbeat += delta * BPM / 60.0 * speed()
 	while step < int(mbeat * 4.0):
@@ -493,6 +529,10 @@ func music(delta: float) -> void:
 		if state in [S.INTRO, S.WIN, S.LOSE]:
 			continue
 		var s16 := step % 16
+		if state == S.CALIB:
+			if s16 % 4 == 0:
+				note("kick")
+			continue
 		var root: int = CHORDS[(step / 16) % 4]
 		var player_turn := state in [S.P_GAP, S.P_RING, S.P_FLY]
 		var hype := streak >= 5 or broken_turns > 0
@@ -642,8 +682,8 @@ func _draw() -> void:
 
 	# Timing ring
 	if state == S.P_RING:
-		var r := lerpf(R_START, R_TARGET, mbeat - (target - 1.0))
-		var pulse := pow(1.0 - fmod(mbeat, 1.0), 3)  # thumps on each beat
+		var r := lerpf(R_START, R_TARGET, hb() - (target - 1.0))
+		var pulse := pow(1.0 - fmod(hb() + 10.0, 1.0), 3)  # thumps on each beat
 		draw_arc(ENEMY_POS, R_TARGET, 0, TAU, 64, Color(1, 1, 1, 0.45 + 0.4 * pulse), 4 + 5 * pulse)
 		draw_arc(ENEMY_POS, maxf(r, 8.0), 0, TAU, 64, BLADES[blade].col, 8)
 	if state == S.E_STRIKE and not early:
@@ -738,6 +778,8 @@ func _draw() -> void:
 	match state:
 		S.INTRO:
 			msg = "8 BLADES\nbattle prototype\n\nTap to start"
+		S.CALIB:
+			msg = "Audio sync\n\nListen, then tap along\nwith the kick drum\n\n%d / 10" % cal_taps.size()
 		S.WIN:
 			msg = "Victory!\n\nTap to fight again"
 		S.LOSE:
@@ -747,3 +789,7 @@ func _draw() -> void:
 		var lines := msg.split("\n")
 		for i in lines.size():
 			txt(lines[i], Vector2(360, 520 + i * 56), 44 if i == 0 else 30, Color(1, 1, 1))
+		if state == S.INTRO:
+			draw_rect(SYNC_BTN, Color(0.2, 0.22, 0.3))
+			draw_rect(SYNC_BTN, Color(0.6, 0.65, 0.8), false, 3)
+			txt("Sync audio  (%+d ms)" % int(calib * 1000), SYNC_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))

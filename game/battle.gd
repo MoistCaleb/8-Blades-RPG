@@ -77,6 +77,7 @@ var p_hp := P_MAX
 var e_max := E_MAX
 var e_hp := E_MAX
 var foe := 0
+var from_world := false   # started by a world scene: return there afterwards
 var enraged := false
 var heat := [0, 0, 0]
 var burn := 0
@@ -153,6 +154,7 @@ func _ready() -> void:
 			vis = cf.get_value("audio", "vis", 0.0)
 			calibrated = true
 		tut_done = cf.get_value("game", "tut", false)
+	from_world = Game.foe != -2
 	for i in 6:
 		var pl := AudioStreamPlayer.new()
 		add_child(pl)
@@ -197,7 +199,15 @@ func end_tut() -> void:
 	tut = -1
 	tut_done = true
 	save_cfg()
+	if from_world:
+		back_to_world()
+		return
 	reset()
+
+
+func back_to_world() -> void:
+	Game.foe = -2
+	get_tree().change_scene_to_file("res://world.tscn")
 
 
 func origin() -> Vector2:
@@ -756,6 +766,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		cal_phase = 0
 		cal_taps.clear()
 		return
+	if state == S.INTRO and from_world:
+		if Game.foe == -1:
+			start_tut()
+		else:
+			foe = Game.foe
+			p_hp = P_MAX
+			start_fight()
+		return
 	if state == S.INTRO:
 		if TUT_BTN.has_point(p) or not tut_done:
 			start_tut()
@@ -773,6 +791,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if state == S.LOSE:
 			p_hp = P_MAX
 			start_fight()  # retry this foe
+		elif from_world:
+			back_to_world()
 		elif foe < ENEMIES.size() - 1:
 			foe += 1
 			p_hp = mini(p_hp + 40, P_MAX)
@@ -1289,6 +1309,8 @@ func _draw() -> void:
 	match state:
 		S.INTRO:
 			msg = "8 BLADES\nbattle prototype\n\nTap to start"
+			if from_world:
+				msg = ("Training" if Game.foe == -1 else ENEMIES[Game.foe].name) + "\n\nTap to fight"
 		S.CALIB:
 			if cal_phase == 0:
 				msg = "Sync 1/2: sound\n\nListen, then tap along\nwith the kick drum\n\n%d / %d%s" % [cal_taps.size(), CAL_N, ("   (%+d ms)" % int(cal_taps[-1] * 1000)) if cal_taps.size() > 0 else ""]
@@ -1296,7 +1318,9 @@ func _draw() -> void:
 				msg = "Sync 2/2: picture\n\nDoes the ring close\nbefore or after the kick?\n\npicture %+d ms" % int(vis * 1000)
 		S.WIN:
 			if tut >= 0:
-				msg = "Training complete!\n\nTap to fight " + ENEMIES[0].name
+				msg = "Training complete!\n\nTap to " + ("continue" if from_world else "fight " + ENEMIES[0].name)
+			elif from_world:
+				msg = "%s defeated!\n\nTap to continue" % fd().name
 			elif foe < ENEMIES.size() - 1:
 				msg = "%s defeated!\n\nTap for the next foe" % fd().name
 			else:
@@ -1321,7 +1345,7 @@ func _draw() -> void:
 		if state in [S.INTRO, S.WIN, S.LOSE]:
 			draw_rect(SYNC_BTN, Color(0.2, 0.22, 0.3))
 			draw_rect(SYNC_BTN, Color(0.6, 0.65, 0.8), false, 3)
-			if state == S.INTRO:
+			if state == S.INTRO and not from_world:
 				draw_rect(TUT_BTN, Color(0.2, 0.22, 0.3))
 				draw_rect(TUT_BTN, Color(0.6, 0.65, 0.8), false, 3)
 				txt("Training", TUT_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))

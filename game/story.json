@@ -1,0 +1,69 @@
+{
+  "_help": "Placeholder story. map: # wall, T tree, H house, ~ water, . grass, , path, P player start. Scene steps: say/face/text, walk/path (U D L R), turn/dir ('player' = face the player), emote/icon, wait, set, unset, goto, battle ('training' or enemy number) + flag, if ('flag' or '!flag') on any step.",
+  "player": {"name": "Arthur", "col": "#3a5fb0"},
+  "map": [
+    "###########",
+    "#..~~~~~..#",
+    "#..~~~~~..#",
+    "#.........#",
+    "#....,....#",
+    "#.T..,..T.#",
+    "#....,....#",
+    "#HH..,....#",
+    "#HH..,....#",
+    "#,,,,,,,,,#",
+    "#....,....#",
+    "#.T..,..T.#",
+    "#....,....#",
+    "#....,....#",
+    "#....,....#",
+    "#....P....#",
+    "###########"
+  ],
+  "npcs": {
+    "elder": {"name": "Elder Maren", "col": "#8a6a3a", "at": [3, 9], "dir": "down", "talk": "elder"},
+    "shuck": {"name": "Black Shuck", "col": "#22222c", "at": [5, 1], "dir": "down", "show": "shuck_here", "talk": "shuck_idle"}
+  },
+  "triggers": [
+    {"y": 5, "scene": "shuck", "if": "!beat_shuck"}
+  ],
+  "scenes": {
+    "intro": [
+      {"say": "", "text": "The bells of the village went silent the night the dog came."},
+      {"emote": "player", "icon": "?"},
+      {"say": "player", "face": "neutral", "text": "Too quiet... I should find Elder Maren."},
+      {"set": "intro"}
+    ],
+    "elder": [
+      {"goto": "elder_after", "if": "trained"},
+      {"turn": "elder", "dir": "player"},
+      {"say": "elder", "face": "happy", "text": "Arthur! Good. You still remember how to hold a blade?"},
+      {"say": "player", "face": "neutral", "text": "It's been a while."},
+      {"say": "elder", "face": "angry", "text": "Then show me. Strike with the beat, not against it."},
+      {"battle": "training", "flag": "trained"},
+      {"say": "elder", "face": "happy", "text": "Not bad. The beast waits by the lake to the north."},
+      {"say": "player", "face": "angry", "text": "Then that's where I'm going."}
+    ],
+    "elder_after": [
+      {"turn": "elder", "dir": "player"},
+      {"say": "elder", "face": "sad", "text": "Be careful near the lake, Arthur.", "if": "!beat_shuck"},
+      {"say": "elder", "face": "happy", "text": "The bells are ringing again. Thank you.", "if": "beat_shuck"}
+    ],
+    "shuck": [
+      {"set": "shuck_here"},
+      {"emote": "player", "icon": "!"},
+      {"walk": "shuck", "path": "DDD"},
+      {"say": "shuck", "face": "angry", "text": "Little knight. You smell of iron and fear."},
+      {"say": "player", "face": "shock", "text": "It... talks?"},
+      {"say": "shuck", "face": "happy", "text": "It hunts."},
+      {"battle": 0, "flag": "beat_shuck"},
+      {"say": "shuck", "face": "sad", "text": "This... is not over."},
+      {"walk": "shuck", "path": "UUU"},
+      {"unset": "shuck_here"},
+      {"say": "player", "face": "happy", "text": "The bells... I can hear them again."}
+    ],
+    "shuck_idle": [
+      {"say": "shuck", "face": "angry", "text": "Grrr..."}
+    ]
+  }
+}

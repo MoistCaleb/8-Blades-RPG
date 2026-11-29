@@ -1,0 +1,381 @@
+extends Node2D
+# Overworld: grid movement, NPCs, scripted scenes and dialogue (data in story.json).
+# Sprite sheets load from res://art/world/<id>.png: 3 columns (walk frames) x 4 rows (down, left, right, up).
+
+const TS := 64.0          # 16 px tiles drawn at 4x
+const STEP_T := 0.2       # seconds per tile
+const MAP_Y := 60.0
+const DIRS := {"down": Vector2i(0, 1), "up": Vector2i(0, -1), "left": Vector2i(-1, 0), "right": Vector2i(1, 0)}
+const LET := {"U": "up", "D": "down", "L": "left", "R": "right"}
+const ROW := {"down": 0, "left": 1, "right": 2, "up": 3}
+const SOLID := "#TH~"
+
+var data := {}
+var map: Array = []
+var actors := {}
+var dlg: Dialogue
+var font: Font
+var clock := 0.0
+
+var hold := false
+var touch_start := Vector2.ZERO
+var moved := false
+var drag_dir := ""
+
+var scene_id := ""
+var step := -1
+var wait_t := 0.0
+var wait_for := ""
+var emotes := {}   # id -> [icon, time left]
+var tex_cache := {}
+
+
+func _ready() -> void:
+	font = ThemeDB.fallback_font
+	Game.load_save()
+	data = JSON.parse_string(FileAccess.get_file_as_string("res://story.json"))
+	map = data.map
+	var start := Vector2i(1, 1)
+	for y in map.size():
+		var x: int = map[y].find("P")
+		if x >= 0:
+			start = Vector2i(x, y)
+	add_actor("player", data.player, start, "up")
+	for id in data.npcs:
+		var n: Dictionary = data.npcs[id]
+		add_actor(id, n, Vector2i(n.at[0], n.at[1]), n.get("dir", "down"))
+	for id in Game.npc_pos:
+		if actors.has(id):
+			actors[id].tile = Game.npc_pos[id][0]
+			actors[id].from = actors[id].tile
+			actors[id].dir = Game.npc_pos[id][1]
+	dlg = Dialogue.new()
+	add_child(dlg)
+	dlg.done.connect(next_step)
+	if not Game.resume.is_empty():
+		var r: Dictionary = Game.resume
+		Game.resume = {}
+		run_scene(r.scene, r.i + 1)
+	elif not Game.flags.get("intro", false):
+		run_scene("intro")
+
+
+func add_actor(id: String, d: Dictionary, tile: Vector2i, dir: String) -> void:
+	actors[id] = {"id": id, "name": d.get("name", id), "col": Color(d.get("col", "#888888")),
+		"tile": tile, "from": tile, "mv": 1.0, "dir": dir, "path": [], "show": d.get("show", ""),
+		"talk": d.get("talk", ""), "steps": 0}
+
+
+func cond(c: String) -> bool:
+	if c == "":
+		return true
+	if c.begins_with("!"):
+		return not Game.flags.get(c.substr(1), false)
+	return Game.flags.get(c, false)
+
+
+func visible_actor(a: Dictionary) -> bool:
+	return cond(a.show)
+
+
+func solid(t: Vector2i, ignore := "") -> bool:
+	if t.y < 0 or t.y >= map.size() or t.x < 0 or t.x >= map[t.y].length():
+		return true
+	if SOLID.contains(map[t.y][t.x]):
+		return true
+	for id in actors:
+		var a: Dictionary = actors[id]
+		if id != ignore and visible_actor(a) and (a.tile == t or (a.mv < 1.0 and a.from == t)):
+			return true
+	return false
+
+
+func try_move(a: Dictionary, dir: String, forced := false) -> bool:
+	a.dir = dir
+	var t: Vector2i = a.tile + DIRS[dir]
+	if not forced and solid(t, a.id):
+		return false
+	a.from = a.tile
+	a.tile = t
+	a.mv = 0.0
+	a.steps += 1
+	return true
+
+
+func busy() -> bool:
+	return scene_id != "" or dlg.active
+
+
+# ---------- scenes ----------
+
+func run_scene(id: String, i := 0) -> void:
+	hold = false
+	scene_id = id
+	step = i - 1
+	next_step()
+
+
+func next_step() -> void:
+	if scene_id == "":
+		return
+	step += 1
+	var steps: Array = data.scenes[scene_id]
+	if step >= steps.size():
+		scene_id = ""
+		Game.save()
+		return
+	var c: Dictionary = steps[step]
+	if not cond(c.get("if", "")):
+		next_step()
+		return
+	if c.has("say"):
+		var id: String = c.say
+		var a = actors.get(id)
+		dlg.show_line(a.name if a else "", id, c.get("face", "neutral"), c.text, a.col if a else Color.GRAY)
+	elif c.has("walk"):
+		var a: Dictionary = actors[c.walk]
+		for ch in String(c.path):
+			a.path.append(LET[ch])
+		wait_for = c.walk
+	elif c.has("turn"):
+		var a: Dictionary = actors[c.turn]
+		a.dir = face_toward(a, actors.player) if c.dir == "player" else c.dir
+		next_step()
+	elif c.has("emote"):
+		emotes[c.emote] = [c.icon, 0.8]
+		wait_t = 0.8
+	elif c.has("wait"):
+		wait_t = float(c.wait)
+	elif c.has("set"):
+		Game.flags[c.set] = true
+		next_step()
+	elif c.has("unset"):
+		Game.flags.erase(c.unset)
+		next_step()
+	elif c.has("goto"):
+		run_scene(c.goto)
+	elif c.has("battle"):
+		start_battle(c)
+	else:
+		next_step()
+
+
+func face_toward(a: Dictionary, b: Dictionary) -> String:
+	var d: Vector2i = b.tile - a.tile
+	if absi(d.x) > absi(d.y):
+		return "right" if d.x > 0 else "left"
+	return "down" if d.y > 0 else "up"
+
+
+func start_battle(c: Dictionary) -> void:
+	Game.foe = -1 if str(c.battle) == "training" else int(c.battle)
+	if c.has("flag"):
+		Game.flags[c.flag] = true   # applied now; the battle can't be lost, only retried
+	Game.resume = {"scene": scene_id, "i": step}
+	Game.npc_pos = {}
+	for id in actors:
+		Game.npc_pos[id] = [actors[id].tile, actors[id].dir]
+	Game.save()
+	get_tree().change_scene_to_file("res://main.tscn")
+
+
+# ---------- loop ----------
+
+func _process(delta: float) -> void:
+	clock += delta
+	for id in actors:
+		var a: Dictionary = actors[id]
+		if a.mv < 1.0:
+			a.mv = minf(a.mv + delta / STEP_T, 1.0)
+			if a.mv >= 1.0 and id == "player" and not busy():
+				check_triggers()
+		if a.mv >= 1.0 and not a.path.is_empty():
+			try_move(a, a.path.pop_front(), true)
+	if wait_for != "":
+		var w: Dictionary = actors[wait_for]
+		if w.mv >= 1.0 and w.path.is_empty():
+			wait_for = ""
+			next_step()
+	if wait_t > 0.0:
+		wait_t -= delta
+		if wait_t <= 0.0:
+			next_step()
+	for id in emotes.keys():
+		emotes[id][1] -= delta
+		if emotes[id][1] <= 0.0:
+			emotes.erase(id)
+	var p: Dictionary = actors.player
+	if hold and drag_dir != "" and not busy() and p.mv >= 1.0:
+		try_move(p, drag_dir)
+	queue_redraw()
+
+
+func check_triggers() -> void:
+	var t: Vector2i = actors.player.tile
+	for tr in data.get("triggers", []):
+		var hit: bool = (tr.has("y") and int(tr.y) == t.y) or (tr.has("at") and Vector2i(tr.at[0], tr.at[1]) == t)
+		if hit and cond(tr.get("if", "")):
+			run_scene(tr.scene)
+			return
+
+
+func interact() -> void:
+	var p: Dictionary = actors.player
+	var t: Vector2i = p.tile + DIRS[p.dir]
+	for id in actors:
+		var a: Dictionary = actors[id]
+		if id != "player" and visible_actor(a) and a.tile == t and a.talk != "":
+			a.dir = face_toward(a, p)
+			run_scene(a.talk)
+			return
+
+
+func origin() -> Vector2:
+	var vs := get_viewport_rect().size
+	return Vector2((vs.x - 720.0) / 2.0, (vs.y - 1280.0) / 2.0)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag:
+		var d: Vector2 = event.position - touch_start
+		if d.length() > 30.0:
+			moved = true
+			if absf(d.x) > absf(d.y):
+				drag_dir = "right" if d.x > 0 else "left"
+			else:
+				drag_dir = "down" if d.y > 0 else "up"
+		return
+	if not event is InputEventScreenTouch:
+		return
+	if event.pressed:
+		touch_start = event.position
+		hold = true
+		moved = false
+		drag_dir = ""
+		if dlg.active:
+			dlg.tap()
+			hold = false
+		return
+	if hold and not moved and not busy():
+		# Tap: face a tapped neighbour tile, then talk to whoever is in front.
+		var p: Dictionary = actors.player
+		var tp: Vector2 = (event.position - origin() - Vector2(map_x(), MAP_Y)) / TS
+		var tt := Vector2i(floori(tp.x), floori(tp.y))
+		for dn in DIRS:
+			if p.tile + DIRS[dn] == tt:
+				p.dir = dn
+		interact()
+	hold = false
+	drag_dir = ""
+
+
+# ---------- drawing ----------
+
+func map_x() -> float:
+	return (720.0 - map[0].length() * TS) / 2.0
+
+
+func _draw() -> void:
+	var vs := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.13, 0.22, 0.14))
+	draw_set_transform(origin() + Vector2(map_x(), MAP_Y))
+	for y in map.size():
+		for x in map[y].length():
+			draw_tile(map[y][x], x, y)
+	var order: Array = actors.values().filter(visible_actor)
+	order.sort_custom(func(a, b): return a.tile.y < b.tile.y)
+	for a in order:
+		draw_actor(a)
+	for id in emotes:
+		var a: Dictionary = actors[id]
+		var c := apos(a) + Vector2(TS / 2.0, -48)
+		draw_rect(Rect2(c - Vector2(22, 26), Vector2(44, 48)), Color(0.12, 0.1, 0.14))
+		draw_rect(Rect2(c - Vector2(18, 22), Vector2(36, 40)), Color(1, 1, 1))
+		draw_string(font, c + Vector2(-9, 13), emotes[id][0], HORIZONTAL_ALIGNMENT_CENTER, 18, 34, Color(0.8, 0.15, 0.15))
+	draw_set_transform(origin())
+	if not busy() and clock < 6.0 and Game.flags.get("intro", false):
+		draw_string(font, Vector2(0, 1220), "Drag to walk  -  tap to talk", HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(1, 1, 1, 0.8))
+
+
+func p4(x: float, y: float, w: float, h: float, c: Color, o := Vector2.ZERO) -> void:
+	# One "pixel" = 4 screen px.
+	draw_rect(Rect2(o + Vector2(x, y) * 4.0, Vector2(w, h) * 4.0), c)
+
+
+func draw_tile(ch: String, x: int, y: int) -> void:
+	var o := Vector2(x, y) * TS
+	var grass := Color(0.36, 0.62, 0.3)
+	var h := (x * 7 + y * 13) % 5
+	match ch:
+		",":
+			p4(0, 0, 16, 16, Color(0.78, 0.66, 0.45), o)
+			p4(3 + h, 5, 1, 1, Color(0.66, 0.54, 0.36), o)
+			p4(10, 11 - h, 1, 1, Color(0.66, 0.54, 0.36), o)
+		"~":
+			p4(0, 0, 16, 16, Color(0.25, 0.45, 0.8), o)
+			var s := int(clock * 4.0 + x * 3 + y) % 12
+			p4(s, 4 + h, 4, 1, Color(0.55, 0.72, 0.95), o)
+		"#":
+			p4(0, 0, 16, 16, Color(0.15, 0.32, 0.18), o)
+			p4(2, 2, 6, 6, Color(0.2, 0.42, 0.22), o)
+			p4(9, 8, 5, 5, Color(0.2, 0.42, 0.22), o)
+		"T":
+			p4(0, 0, 16, 16, grass, o)
+			p4(7, 11, 2, 4, Color(0.45, 0.3, 0.18), o)
+			p4(3, 2, 10, 9, Color(0.18, 0.4, 0.2), o)
+			p4(4, 3, 4, 3, Color(0.28, 0.55, 0.28), o)
+		"H":
+			p4(0, 0, 16, 16, Color(0.55, 0.3, 0.22), o)
+			p4(0, 0, 16, 2, Color(0.4, 0.2, 0.15), o)
+			p4(6, 9, 4, 7, Color(0.3, 0.18, 0.12), o)
+		_:
+			p4(0, 0, 16, 16, grass, o)
+			if h == 1 or h == 3:
+				p4(4 + h, 6, 1, 2, Color(0.3, 0.52, 0.25), o)
+				p4(11 - h, 12, 1, 2, Color(0.3, 0.52, 0.25), o)
+
+
+func apos(a: Dictionary) -> Vector2:
+	return Vector2(a.from).lerp(Vector2(a.tile), a.mv) * TS
+
+
+func sheet(id: String) -> Texture2D:
+	if not tex_cache.has(id):
+		var p := "res://art/world/%s.png" % id
+		tex_cache[id] = load(p) if ResourceLoader.exists(p) else null
+	return tex_cache[id]
+
+
+func draw_actor(a: Dictionary) -> void:
+	var o := apos(a)
+	var walking: bool = a.mv < 1.0
+	var frame := 0
+	if walking:
+		frame = 1 + (a.steps % 2)   # alternate feet each step
+	p4(3, 13, 10, 3, Color(0, 0, 0, 0.25), o)   # shadow
+	var tex := sheet(a.id)
+	if tex:
+		var fw := tex.get_width() / 3.0
+		var fh := tex.get_height() / 4.0
+		var src := Rect2(frame * fw, ROW[a.dir] * fh, fw, fh)
+		draw_texture_rect_region(tex, Rect2(o + Vector2(TS / 2.0 - fw * 2.0, TS - fh * 4.0), Vector2(fw, fh) * 4.0), src)
+		return
+	# Placeholder 16x24 figure, standing on its tile.
+	var b := o + Vector2(0, -32 - (4 if walking and a.mv < 0.5 else 0))
+	var col: Color = a.col
+	var skin := Color(0.95, 0.78, 0.62) if a.id != "shuck" else col.lightened(0.2)
+	var ink := Color(0.1, 0.08, 0.12)
+	p4(4, 10, 8, 9, col, b)                    # body
+	p4(4, 19, 3, 4 - (1 if frame == 1 else 0), ink, b)   # legs
+	p4(9, 19, 3, 4 - (1 if frame == 2 else 0), ink, b)
+	p4(4, 2, 8, 8, skin, b)                    # head
+	p4(4, 1, 8, 3, col.darkened(0.3), b)       # hair
+	match a.dir:
+		"down":
+			p4(5, 6, 1, 2, ink, b); p4(10, 6, 1, 2, ink, b)
+		"left":
+			p4(4, 6, 1, 2, ink, b); p4(9, 3, 3, 6, col.darkened(0.3), b)
+		"right":
+			p4(11, 6, 1, 2, ink, b); p4(4, 3, 3, 6, col.darkened(0.3), b)
+		"up":
+			p4(4, 3, 8, 6, col.darkened(0.3), b)

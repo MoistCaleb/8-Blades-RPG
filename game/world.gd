@@ -22,10 +22,15 @@ const GEAR := Rect2(636, 20, 64, 64)
 const BTN_A := Rect2(160, 640, 400, 90)
 const BTN_B := Rect2(160, 760, 400, 90)
 
-var hold := false
-var touch_start := Vector2.ZERO
-var moved := false
-var drag_dir := ""
+# On-screen controls (design coords, 720x1280): d-pad bottom left, A/B bottom right.
+const PAD_C := Vector2(150, 1110)
+const PAD_R := 120.0
+const A_C := Vector2(620, 1060)
+const B_C := Vector2(505, 1150)
+const AB_R := 55.0
+var touches := {}         # touch index -> "pad" | "a" | "b"
+var pad_dir := ""
+var running := false
 
 var scene_id := ""
 var step := -1
@@ -124,7 +129,6 @@ func busy() -> bool:
 # ---------- scenes ----------
 
 func run_scene(id: String, i := 0) -> void:
-	hold = false
 	scene_id = id
 	step = i - 1
 	next_step()
@@ -221,7 +225,7 @@ func _process(delta: float) -> void:
 	for id in actors:
 		var a: Dictionary = actors[id]
 		if a.mv < 1.0:
-			a.mv = minf(a.mv + delta / STEP_T, 1.0)
+			a.mv = minf(a.mv + delta / (STEP_T * (0.5 if id == "player" and running else 1.0)), 1.0)
 			if a.mv >= 1.0 and id == "player" and not busy():
 				check_triggers()
 		if a.mv >= 1.0 and not a.path.is_empty():
@@ -240,8 +244,9 @@ func _process(delta: float) -> void:
 		if emotes[id][1] <= 0.0:
 			emotes.erase(id)
 	var p: Dictionary = actors.player
-	if hold and drag_dir != "" and not busy() and p.mv >= 1.0:
-		try_move(p, drag_dir)
+	running = touches.values().has("b")
+	if pad_dir != "" and not busy() and p.mv >= 1.0:
+		try_move(p, pad_dir)
 	queue_redraw()
 
 
@@ -270,46 +275,45 @@ func origin() -> Vector2:
 	return Vector2((vs.x - 720.0) / 2.0, (vs.y - 1280.0) / 2.0)
 
 
+func dir_from(p: Vector2) -> String:
+	var d := p - PAD_C
+	if d.length() < 18.0:
+		return ""
+	if absf(d.x) > absf(d.y):
+		return "right" if d.x > 0 else "left"
+	return "down" if d.y > 0 else "up"
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return
+	var p: Vector2 = event.position - origin()
+	var idx: int = event.index
 	if event is InputEventScreenDrag:
-		var d: Vector2 = event.position - touch_start
-		if d.length() > 30.0:
-			moved = true
-			if absf(d.x) > absf(d.y):
-				drag_dir = "right" if d.x > 0 else "left"
-			else:
-				drag_dir = "down" if d.y > 0 else "up"
+		if touches.get(idx, "") == "pad":
+			pad_dir = dir_from(p)
 		return
-	if not event is InputEventScreenTouch:
+	if not event.pressed:
+		if touches.get(idx, "") == "pad":
+			pad_dir = ""
+		touches.erase(idx)
 		return
-	if event.pressed:
-		touch_start = event.position
-		hold = true
-		moved = false
-		drag_dir = ""
-		var p0: Vector2 = event.position - origin()
-		if menu != "":
-			menu_tap(p0)
-			hold = false
-		elif dlg.active:
-			dlg.tap()
-			hold = false
-		elif scene_id == "" and GEAR.has_point(p0):
-			menu = "settings"
-			hold = false
-			queue_redraw()
-		return
-	if hold and not moved and not busy():
-		# Tap: face a tapped neighbour tile, then talk to whoever is in front.
-		var p: Dictionary = actors.player
-		var tp: Vector2 = (event.position - origin() - Vector2(map_x(), MAP_Y)) / TS
-		var tt := Vector2i(floori(tp.x), floori(tp.y))
-		for dn in DIRS:
-			if p.tile + DIRS[dn] == tt:
-				p.dir = dn
-		interact()
-	hold = false
-	drag_dir = ""
+	if menu != "":
+		menu_tap(p)
+	elif dlg.active:
+		dlg.tap()   # any tap (A, B or anywhere) advances text
+	elif scene_id == "" and GEAR.has_point(p):
+		menu = "settings"
+		queue_redraw()
+	elif p.distance_to(PAD_C) < PAD_R + 40:
+		touches[idx] = "pad"
+		pad_dir = dir_from(p)
+	elif p.distance_to(A_C) < AB_R + 20:
+		touches[idx] = "a"
+		if not busy():
+			interact()
+	elif p.distance_to(B_C) < AB_R + 20:
+		touches[idx] = "b"
 
 
 # ---------- drawing ----------
@@ -337,11 +341,28 @@ func _draw() -> void:
 		draw_string(font, c + Vector2(-9, 13), emotes[id][0], HORIZONTAL_ALIGNMENT_CENTER, 18, 34, Color(0.8, 0.15, 0.15))
 	draw_set_transform(origin())
 	if not busy() and clock < 6.0 and Game.flags.get("intro", false):
-		draw_string(font, Vector2(0, 1220), "Drag to walk  -  tap to talk", HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(1, 1, 1, 0.8))
+		draw_string(font, Vector2(0, 40), "A: talk    hold B: run", HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(1, 1, 1, 0.8))
 	if scene_id == "" and menu == "":
 		draw_gear()
+		draw_controls()
 	if menu != "":
 		draw_menu()
+
+
+func draw_controls() -> void:
+	var c := Color(1, 1, 1, 0.22)
+	var on := Color(1, 1, 1, 0.45)
+	var arm := 44.0
+	draw_rect(Rect2(PAD_C - Vector2(arm, PAD_R), Vector2(arm * 2, PAD_R * 2)), c)
+	draw_rect(Rect2(PAD_C - Vector2(PAD_R, arm), Vector2(PAD_R, arm * 2)), on if pad_dir == "left" else c)
+	draw_rect(Rect2(PAD_C - Vector2(0, arm), Vector2(PAD_R, arm * 2)), on if pad_dir == "right" else c)
+	if pad_dir == "up":
+		draw_rect(Rect2(PAD_C - Vector2(arm, PAD_R), Vector2(arm * 2, PAD_R)), on)
+	elif pad_dir == "down":
+		draw_rect(Rect2(PAD_C - Vector2(arm, 0), Vector2(arm * 2, PAD_R)), on)
+	for b in [[A_C, "A", "a"], [B_C, "B", "b"]]:
+		draw_circle(b[0], AB_R, on if touches.values().has(b[2]) else c)
+		draw_string(font, b[0] + Vector2(-AB_R, 14), b[1], HORIZONTAL_ALIGNMENT_CENTER, AB_R * 2, 40, Color(1, 1, 1, 0.7))
 
 
 func draw_gear() -> void:

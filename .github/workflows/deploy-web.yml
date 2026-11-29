@@ -29,7 +29,15 @@ jobs:
           mkdir -p build/web
           echo "$GITHUB_SHA" > game/version.txt
           godot --headless --path game --import || true
-          godot --headless --path game --export-release "Web" ../build/web/index.html
+          # Unique file names per build so no cache can mix old and new game files.
+          V=$(echo "$GITHUB_SHA" | cut -c1-7)
+          godot --headless --path game --export-release "Web" ../build/web/g-$V.html
+          mv build/web/g-$V.html build/web/index.html
+          echo "$V" > build/web/version.txt
+          # On load and whenever the app comes back to the foreground, reload if a newer build is live.
+          S="<script>(function(){var B='$V';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(v){v=v.trim();if(v&&v!==B)location.replace(location.pathname+'?v='+v);}).catch(function(){});}chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script>"
+          sed -i "s#</head>#$S</head>#" build/web/index.html
+          grep -q "var B='$V'" build/web/index.html
           # Kill switch for the old PWA service worker that kept serving stale builds.
           printf '%s\n' "self.addEventListener('install',function(){self.skipWaiting();});" "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}).then(function(){return self.registration.unregister();}).then(function(){return self.clients.matchAll({type:'window'});}).then(function(cs){cs.forEach(function(c){c.navigate(c.url);});}));});" > build/web/index.service.worker.js
       - uses: actions/upload-pages-artifact@v3

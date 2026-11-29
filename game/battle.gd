@@ -445,7 +445,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if state == S.CALIB:
 		calib_tap()
 		return
-	if state == S.INTRO and SYNC_BTN.has_point(p):
+	if state in [S.INTRO, S.WIN, S.LOSE] and SYNC_BTN.has_point(p):
 		state = S.CALIB
 		cal_taps.clear()
 		return
@@ -789,7 +789,7 @@ func _draw() -> void:
 		var lines := msg.split("\n")
 		for i in lines.size():
 			txt(lines[i], Vector2(360, 520 + i * 56), 44 if i == 0 else 30, Color(1, 1, 1))
-		if state == S.INTRO:
+		if state in [S.INTRO, S.WIN, S.LOSE]:
 			draw_rect(SYNC_BTN, Color(0.2, 0.22, 0.3))
 			draw_rect(SYNC_BTN, Color(0.6, 0.65, 0.8), false, 3)
 			txt("Sync audio  (%+d ms)" % int(calib * 1000), SYNC_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))

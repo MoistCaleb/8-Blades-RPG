@@ -17,11 +17,12 @@ var actors := {}
 var dlg: Dialogue
 var font: Font
 var clock := 0.0
-var menu := ""            # "" | "first" (first-launch sync offer) | "settings"
+var menu := ""            # "" | "first" (first-launch sync offer) | "settings" | "restart" (confirm)
 var sync_ms := -1         # saved audio delay, -1 = never synced
 const GEAR := Rect2(636, 20, 64, 64)
 const BTN_A := Rect2(160, 640, 400, 90)
 const BTN_B := Rect2(160, 760, 400, 90)
+const BTN_C := Rect2(160, 880, 400, 90)
 
 # On-screen controls (design coords, 720x1280): d-pad bottom left, A/B bottom right.
 const PAD_C := Vector2(150, 1110)
@@ -339,9 +340,26 @@ func open_sync() -> void:
 	leave()
 
 
+func restart_story() -> void:
+	Game.flags = {}
+	Game.map = ""
+	Game.npc_pos = {}
+	Game.resume = {}
+	Game.save()
+	get_tree().reload_current_scene()
+
+
 func menu_tap(p: Vector2) -> void:
-	if BTN_A.has_point(p):
+	if menu == "restart" and BTN_A.has_point(p):
+		restart_story()
+	elif BTN_A.has_point(p) and menu != "restart":
 		open_sync()
+	elif menu == "restart":
+		if BTN_B.has_point(p):
+			menu = "settings"
+		return
+	elif BTN_C.has_point(p) and menu == "settings":
+		menu = "restart"
 	elif BTN_B.has_point(p):
 		var was := menu
 		menu = ""
@@ -583,16 +601,25 @@ func button(r: Rect2, label: String) -> void:
 func draw_menu() -> void:
 	draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(0, 0, 0, 0.75))
 	var title := "Settings"
-	var body := "Audio sync: " + (("%d ms" % sync_ms) if sync_ms >= 0 else "not set")
-	if menu == "first":
+	var body := "Audio sync: " + (("%d ms" % sync_ms) if sync_ms >= 0 else "not set") + "\nProgress saves automatically."
+	if menu == "restart":
+		title = "Restart the story?"
+		body = "Your progress will be erased.\n(Audio sync is kept.)"
+	elif menu == "first":
 		title = "Welcome to 8 Blades"
 		body = "Battles are played to the beat.\nSync the music to your device first?\n(About 30 seconds. You can redo it\nany time from the gear icon.)"
 	draw_string(font, Vector2(0, 380), title, HORIZONTAL_ALIGNMENT_CENTER, 720, 44, Color(1, 1, 1))
 	var lines := body.split("\n")
 	for i in lines.size():
 		draw_string(font, Vector2(0, 450 + i * 40), lines[i], HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(0.85, 0.85, 0.9))
+	if menu == "restart":
+		button(BTN_A, "Restart")
+		button(BTN_B, "Cancel")
+		return
 	button(BTN_A, "Sync now" if menu == "first" else "Sync audio")
 	button(BTN_B, "Later" if menu == "first" else "Close")
+	if menu == "settings":
+		button(BTN_C, "Restart story")
 
 
 func p4(x: float, y: float, w: float, h: float, c: Color, o := Vector2.ZERO) -> void:

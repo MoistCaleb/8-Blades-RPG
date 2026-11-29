@@ -268,7 +268,7 @@ def say(who, text, face=""):
     return c
 
 S["ch1_start"] = [
-    {"fade": "out", "t": 0}, {"map": "britannia", "at": [24, 209], "dir": "up"}, {"give": "player", "item": "blade"},
+    {"fade": "out", "t": 0}, {"map": "britannia", "at": [24, 209], "dir": "up"}, {"give": "player", "item": "blade"}, {"set": "merlin_away"},
     {"caption": "Chapter 1\nBritannia", "big": True, "t": 3.5}, {"fade": "in", "t": 1.5},
     {"loc": "The Homestead Woods"}, say("player", "North, then. Toward the lake, and whatever it remembers."),
     {"hint": "Rebels walk these woods. Touch one and you fight. Rest at stone fire rings."},
@@ -354,7 +354,7 @@ S["gog1"] = [
     {"battle": 8, "flag": "gog_p1"},
     {"cam": "gog"}, {"shake": 0.6},
     say("gog", "STILL STANDING? THEN BE STILL."),
-    {"place": "merlin", "at": [12, 20], "dir": "up"},
+    {"place": "merlin", "at": [12, 20], "dir": "up"}, {"unset": "merlin_away"},
     {"bolt": "merlin", "at": "gog", "t": 0.6}, {"bolt": "merlin", "at": "gog", "t": 0.5},
     {"flash": 0.4, "col": "#9fd8ff", "shake": 0.8},
     say("gog", "MY ANKLES. WHO?"), {"cam": "merlin"},
@@ -405,7 +405,7 @@ S["lake"] = [
     say("player", "Someone who knows me. Who wants the crown more than I do."),
     say("merlin", "Then I have reading to do. Old books, older debts.", "sad"),
     say("merlin", "Go on to the coast. I'll find you before the next storm.", "happy"),
-    {"walk": "merlin", "path": "LL"}, {"hide": "merlin"}, {"wait": 1.0},
+    {"walk": "merlin", "path": "LL"}, {"hide": "merlin"}, {"set": "merlin_away"}, {"wait": 1.0},
     {"fade": "out", "t": 1.2}, {"cam": [5, 4]},
     {"place": "mordred", "at": [9, 5], "dir": "left"}, {"hide": "player"},
     {"fade": "in", "t": 1.2},

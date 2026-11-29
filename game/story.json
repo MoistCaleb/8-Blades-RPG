@@ -3072,6 +3072,9 @@
     "item": "blade"
    },
    {
+    "set": "merlin_away"
+   },
+   {
     "caption": "Chapter 1\nBritannia",
     "big": true,
     "t": 3.5
@@ -3419,6 +3422,9 @@
     "dir": "up"
    },
    {
+    "unset": "merlin_away"
+   },
+   {
     "bolt": "merlin",
     "at": "gog",
     "t": 0.6
@@ -3726,6 +3732,9 @@
    },
    {
     "hide": "merlin"
+   },
+   {
+    "set": "merlin_away"
    },
    {
     "wait": 1.0

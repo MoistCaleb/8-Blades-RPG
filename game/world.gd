@@ -487,6 +487,12 @@ func next_step() -> void:
 		Game.save()
 		next_step()
 	elif c.has("camp"):
+		if Game.flags.get("merlin_away", false):
+			# The tree is Merlin's: locked while he's away. Resonance still goes into the jar.
+			hint = "Merlin's place by the fire is empty. His tree waits for him."
+			hint_t = 4.0
+			next_step()
+			return
 		tree_ui = TreeUI.new()
 		add_child(tree_ui)
 		tree_ui.closed.connect(func():

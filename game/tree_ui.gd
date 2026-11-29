@@ -128,7 +128,7 @@ func button(r: Rect2, label: String, on := true) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(0.06, 0.06, 0.1, 0.94))
 	txt("Merlin's Tree", Vector2(0, 62), 40, Color(0.95, 0.85, 0.5))
-	txt("Carried %d   Jar %d   Lifetime %d" % [Game.res, Game.bank, Game.life], Vector2(0, 104), 22, Color(0.75, 0.85, 1))
+	txt("Carried %d   Jar %d   (spend %d)" % [Game.res, Game.bank, Game.res + Game.bank], Vector2(0, 104), 22, Color(0.75, 0.85, 1))
 	txt("Directions %d free   Paths %d / %d" % [PTree.dirs_free(), PTree.paths(), 1 + PTree.capstones()], Vector2(0, 134), 20, Color(0.65, 0.7, 0.8))
 	button(BTN_RESPEC, "Respec", true)
 	# Rings, spokes, region labels.

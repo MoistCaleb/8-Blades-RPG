@@ -34,12 +34,12 @@ jobs:
           godot --headless --path game --export-release "Web" ../build/web/g-$V.html
           mv build/web/g-$V.html build/web/index.html
           echo "$V" > build/web/version.txt
-          # On load and whenever the app comes back to the foreground, reload if a newer build is live.
-          S="<script>(function(){var B='$V';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(v){v=v.trim();if(v&&v!==B)location.replace(location.pathname+'?v='+v);}).catch(function(){});}chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script>"
+          # Reload when a newer build is live: on load, every 30 s, and when the app returns to the foreground.
+          # Tapping the build stamp forces a fresh load.
+          S="<meta http-equiv='Cache-Control' content='no-cache'><script>(function(){var B='$V';function go(v){location.replace(location.pathname+'?v='+v);}function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(v){v=v.trim();if(v.length==7)if(v!==B)go(v);}).catch(function(){});}chk();setInterval(chk,30000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});addEventListener('focus',chk);addEventListener('pageshow',chk);window.bv=function(){go(Date.now());};})();</script>"
           sed -i "s#</head>#$S</head>#" build/web/index.html
           grep -q "var B='$V'" build/web/index.html
-          # Build stamp in the page itself (outside the game) so stale HTML is obvious.
-          D="<div style='position:fixed;left:6px;top:6px;font:12px sans-serif;color:rgba(255,255,255,.6);z-index:99;pointer-events:none'>web $V</div>"
+          D="<div onclick='bv()' style='position:fixed;left:0;top:0;padding:8px 12px;font:13px sans-serif;color:rgba(255,255,255,.7);z-index:99;cursor:pointer'>web $V (tap to refresh)</div>"
           sed -i "s#</body>#$D</body>#" build/web/index.html
           grep -q "web $V" build/web/index.html
           # Kill switch for the old PWA service worker that kept serving stale builds.

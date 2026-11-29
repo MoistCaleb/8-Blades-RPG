@@ -115,6 +115,8 @@ var stall := 0.0            # seconds the audio device hasn't pulled (blocked/he
 var mbeat := 0.0            # music clock, in beats, at the mixer's write head
 var calib := 0.0            # extra audio delay in seconds, from the sync screen
 var cal_taps: Array = []
+var vis := 0.0              # tap-to-screen delay (input + display), from the visual sync step
+var cal_phase := 0          # sync screen: 0 = tap to sound, 1 = tap to flash
 var calibrated := false     # once synced, calib is the WHOLE audio delay
 const SYNC_BTN := Rect2(160, 860, 400, 90)
 var step := 0               # absolute 16th-note count
@@ -131,6 +133,7 @@ func _ready() -> void:
 	if cf.load("user://sync.cfg") == OK:
 		if cf.has_section_key("audio", "lat2"):
 			calib = cf.get_value("audio", "lat2")
+			vis = cf.get_value("audio", "vis", 0.0)
 			calibrated = true
 	for i in 6:
 		var pl := AudioStreamPlayer.new()
@@ -673,6 +676,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if state in [S.INTRO, S.WIN, S.LOSE] and SYNC_BTN.has_point(p):
 		state = S.CALIB
+		cal_phase = 0
 		cal_taps.clear()
 		return
 	if state == S.INTRO:
@@ -737,7 +741,7 @@ func speed() -> float:
 
 
 func calib_tap() -> void:
-	var b := touch_b
+	var b := touch_b if cal_phase == 0 else touch_b + audio_lat() * BPM / 60.0 * speed()  # flash runs on the raw clock
 	var off := (b - roundf(b)) * 60.0 / BPM / speed()  # seconds; + means you tapped after the heard kick
 	cal_taps.append(off)
 	if cal_taps.size() < CAL_N:
@@ -745,12 +749,18 @@ func calib_tap() -> void:
 	var v := cal_taps.slice(4)  # ignore the first taps while you find the beat
 	v.sort()
 	var med: float = (v[v.size() / 2 - 1] + v[v.size() / 2]) / 2.0
-	calib = clampf(audio_lat() + med, -0.1, 0.6)
-	calibrated = true
+	cal_taps.clear()
+	if cal_phase == 0:
+		calib = clampf(audio_lat() + med, -0.1, 0.6)
+		calibrated = true
+		cal_phase = 1
+		return
+	vis = clampf(med, -0.05, 0.3)
 	var cf := ConfigFile.new()
 	cf.set_value("audio", "lat2", calib)
+	cf.set_value("audio", "vis", vis)
 	cf.save("user://sync.cfg")
-	add_float("Synced: %d ms" % int(calib * 1000), Vector2(360, 760), Color(0.6, 1, 0.7))
+	add_float("Synced: sound %d / touch %d ms" % [int(calib * 1000), int(vis * 1000)], Vector2(360, 760), Color(0.6, 1, 0.7))
 	state = S.INTRO
 
 
@@ -772,6 +782,12 @@ func queued() -> float:
 		return 0.0
 	var q := (gen_len - gen_pb.get_frames_available()) / RATE - AudioServer.get_time_since_last_mix()
 	return maxf(q, 0.0)
+
+
+func vb() -> float:
+	# Beat to DRAW: what you'll be hearing when this frame reaches your eyes.
+	# Unlike hb() it doesn't include your touch delay, so visuals don't trail the sound.
+	return mbeat - (audio_lat() + queued() - vis) * BPM / 60.0 * speed()
 
 
 func music(delta: float) -> void:
@@ -832,7 +848,7 @@ func seq() -> void:
 		return
 	var s16 := step % 16
 	if state == S.CALIB:
-		if s16 % 4 == 0:
+		if s16 % 4 == 0 and cal_phase == 0:
 			note("kick")
 		return
 	var root: int = CHORDS[(step / 16) % 4]
@@ -951,7 +967,7 @@ func _draw() -> void:
 	var ec: Color = ENEMIES[foe].col
 	if enraged:
 		ec = ec.lerp(Color(0.6, 0.05, 0.05), 0.4 + 0.2 * sin(t * 10.0))
-	var h := hb()
+	var h := vb()
 	var ns = next_strike() if state == S.E_TURN else null
 	if broken_turns > 0:
 		ec = Color(0.35, 0.35, 0.45)
@@ -1168,7 +1184,7 @@ func _draw() -> void:
 		S.INTRO:
 			msg = "8 BLADES\nbattle prototype\n\nTap to start"
 		S.CALIB:
-			msg = "Audio sync\n\nListen, then tap along\nwith the kick drum\n\n%d / %d%s" % [cal_taps.size(), CAL_N, ("   (%+d ms)" % int(cal_taps[-1] * 1000)) if cal_taps.size() > 0 else ""]
+			msg = ("Sync 1/2: sound\n\nListen, then tap along\nwith the kick drum" if cal_phase == 0 else "Sync 2/2: touch\n\nTap exactly when\nthe circle flashes") + "\n\n%d / %d%s" % [cal_taps.size(), CAL_N, ("   (%+d ms)" % int(cal_taps[-1] * 1000)) if cal_taps.size() > 0 else ""]
 		S.WIN:
 			if foe < ENEMIES.size() - 1:
 				msg = "%s defeated!\n\nTap for the next foe" % ENEMIES[foe].name
@@ -1179,6 +1195,9 @@ func _draw() -> void:
 	if msg != "":
 		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.7))
 		var lines := msg.split("\n")
+		if state == S.CALIB and cal_phase == 1:
+			var raw := mbeat - queued() * BPM / 60.0 * speed()
+			draw_circle(Vector2(360, 330), 90, Color(1, 1, 1, maxf(0.0, 1.0 - fposmod(raw, 1.0) * 5.0)))
 		for i in lines.size():
 			txt(lines[i], Vector2(360, 520 + i * 56), 44 if i == 0 else 30, Color(1, 1, 1))
 		if state in [S.INTRO, S.WIN, S.LOSE]:

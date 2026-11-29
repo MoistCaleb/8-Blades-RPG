@@ -68,6 +68,12 @@ var smoke_at = null       # tile with a rising smoke plume (per map)
 var portal_id := ""       # actor opening a time portal (sends the carried baby away)
 var portal_t := 0.0
 var portal_dur := 1.0
+var bolts: Array = []     # magic bolts in flight: {a, b, t, dur, deflect}
+var bursts: Array = []    # spark bursts: {p, t}
+var pocket_id := ""       # actor folding the map's buildings into a pocket dimension
+var pocket_set := ""
+var pocket_t := 0.0
+var pocket_dur := 1.0
 static var SFX := {}      # procedural sounds, built once
 var sfx_pl: Array = []
 var amb_pl: AudioStreamPlayer
@@ -164,6 +170,8 @@ func load_map(id: String, at = null, dir := "") -> void:
 	tint_ov = null
 	weather = null
 	smoke_at = null
+	bolts.clear()
+	pocket_id = ""
 	warp = 0.0
 	warp_to = 0.0
 	set_amb(mdata.get("amb", ""))
@@ -366,6 +374,23 @@ func next_step() -> void:
 	elif c.has("smoke"):
 		smoke_at = Vector2(c.smoke[0], c.smoke[1])
 		next_step()
+	elif c.has("bolt"):
+		# Magic bolt from caster to target; "deflect" has the target bat it away.
+		var a: Dictionary = actors[c.bolt]
+		var b: Dictionary = actors[c.at]
+		var dur := float(c.get("t", 0.7))
+		bolts.append({"a": apos(a) + Vector2(TS / 2.0, 24), "b": apos(b) + Vector2(TS / 2.0, 30),
+			"t": 0.0, "dur": dur, "deflect": c.get("deflect", false), "hit": c.at})
+		play("zap", -8.0)
+		wait_t = dur + 0.25
+	elif c.has("pocket"):
+		pocket_id = c.pocket
+		pocket_set = c.get("tiles", "HCFK")
+		pocket_t = 0.0
+		pocket_dur = float(c.get("t", 3.5))
+		wait_t = pocket_dur + 0.3
+		play("hum")
+		play("whoosh", -4.0)
 	elif c.has("portal"):
 		portal_id = c.portal
 		portal_t = 0.0
@@ -500,6 +525,34 @@ func _process(delta: float) -> void:
 	amb_pl.volume_db = -10.0 + linear_to_db(maxf(1.0 - fade, 0.001))   # ambience fades with the screen
 	flash = maxf(flash - delta * 2.0, 0.0)
 	loc_t = maxf(loc_t - delta, 0.0)
+	for bl in bolts.duplicate():
+		bl.t += delta
+		if bl.t >= bl.dur:
+			bolts.erase(bl)
+			bursts.append({"p": bl.b, "t": 0.0})
+			if bl.get("deflect", false):
+				play("clang", -4.0)
+				actors[bl.hit].swing = 1.0
+				bolts.append({"a": bl.b, "b": bl.b + Vector2(320, -620), "t": 0.0, "dur": 0.45})
+			elif bl.has("hit"):
+				play("thud")
+				shake = maxf(shake, 0.25)
+	for bu in bursts.duplicate():
+		bu.t += delta
+		if bu.t > 0.5:
+			bursts.erase(bu)
+	if pocket_id != "":
+		pocket_t += delta
+		if pocket_t >= pocket_dur:
+			var m2: Array = []
+			for row in map:
+				var r2 := ""
+				for ch in row:
+					r2 += "." if pocket_set.contains(ch) else ch
+				m2.append(r2)
+			map = m2
+			pocket_id = ""
+			play("pop")
 	if portal_id != "":
 		portal_t += delta
 		if portal_t >= portal_dur * 0.35 and actors.has(portal_id):
@@ -627,7 +680,12 @@ func _draw() -> void:
 		if warp > 0.0:
 			draw_set_transform_matrix(base * Transform2D(0.0, Vector2(wob(y), 0)))
 		for x in map[y].length():
-			draw_tile(map[y][x], x, y)
+			if pocket_id != "" and pocket_set.contains(map[y][x]):
+				draw_tile(".", x, y)
+			else:
+				draw_tile(map[y][x], x, y)
+	if pocket_id != "" and actors.has(pocket_id):
+		draw_pocket(base)
 	draw_set_transform_matrix(base)
 	var order: Array = actors.values().filter(visible_actor)
 	order.sort_custom(func(a, b): return a.tile.y < b.tile.y)
@@ -659,6 +717,20 @@ func _draw() -> void:
 				"right": p4(11, 6, 1, 2, g, b)
 	if smoke_at != null:
 		draw_smoke(smoke_at * TS + Vector2(TS / 2.0, TS / 2.0))
+	for bl in bolts:
+		var k: float = bl.t / bl.dur
+		var p: Vector2 = bl.a.lerp(bl.b, k * k * (3.0 - 2.0 * k))
+		for j in 5:
+			var q: Vector2 = bl.a.lerp(bl.b, maxf(0.0, k - j * 0.05))
+			draw_circle(q, 10.0 - j * 1.6, Color(0.55, 0.9, 1.0, 0.5 - j * 0.09))
+		draw_circle(p, 12.0, Color(0.55, 0.9, 1.0, 0.6))
+		draw_circle(p, 6.0, Color(1, 1, 1))
+	for bu in bursts:
+		var k2: float = bu.t / 0.5
+		draw_arc(bu.p, 8.0 + k2 * 40.0, 0, TAU, 20, Color(0.7, 0.95, 1.0, 1.0 - k2), 4.0)
+		for j in 8:
+			var d := Vector2.from_angle(j * TAU / 8.0 + 0.4)
+			draw_rect(Rect2(bu.p + d * (10.0 + k2 * 46.0) - Vector2(3, 3), Vector2(6, 6)), Color(1, 1, 1, 1.0 - k2))
 	if portal_id != "" and actors.has(portal_id):
 		draw_portal(actors[portal_id])
 	var wx = weather if weather != null else ("rain" if mdata.get("rain", false) else "")
@@ -977,6 +1049,33 @@ func draw_smoke(o: Vector2) -> void:
 			draw_circle(p, r, Color(c, c * 0.95, c * 0.92, 0.3 * (1.0 - k) * minf(1.0, k * 8.0)))
 
 
+func draw_pocket(base: Transform2D) -> void:
+	# Buildings spin, shrink and pour into the caster's pocket, nearest first.
+	var k := pocket_t / pocket_dur
+	var a: Dictionary = actors[pocket_id]
+	var tgt := apos(a) + Vector2(TS / 2.0 + 14, 40)
+	for y in map.size():
+		for x in map[y].length():
+			if not pocket_set.contains(map[y][x]):
+				continue
+			var c := Vector2(x + 0.5, y + 0.5) * TS
+			var d := clampf(c.distance_to(tgt) / 600.0, 0.0, 1.0)
+			var ki := clampf((k - 0.1 - d * 0.35) / 0.5, 0.0, 1.0)
+			if ki >= 1.0:
+				continue
+			var e := ki * ki
+			var tr := Transform2D(0.0, c.lerp(tgt, e)) * Transform2D(e * 7.0, Vector2.ZERO) \
+				* Transform2D(0.0, Vector2(1.0 - e, 1.0 - e), 0.0, Vector2.ZERO) * Transform2D(0.0, -c)
+			draw_set_transform_matrix(base * tr)
+			draw_tile(map[y][x], x, y)
+	draw_set_transform_matrix(base)
+	var sz := minf(k / 0.1, 1.0) * (1.0 - smoothstep(0.9, 1.0, k))
+	for i in 3:
+		var a0 := clock * (6.0 - i * 2.0) + i * 2.0
+		draw_arc(tgt, (10.0 + i * 9.0) * sz, a0, a0 + 4.0, 20, Color(0.75, 0.6, 1.0, 0.9 - i * 0.25), 4.0)
+	draw_circle(tgt, 6.0 * sz, Color(1, 0.95, 1))
+
+
 func draw_portal(a: Dictionary) -> void:
 	# Swirling rift above the holder; the bundle floats up into it and vanishes.
 	var k := portal_t / portal_dur
@@ -1017,7 +1116,7 @@ func setup_audio() -> void:
 	for id in lens:
 		SFX[id] = synth(id, lens[id], false)
 	for id in ["rain", "water", "wind", "void"]:
-		SFX[id] = synth(id, 2.0, true)
+		SFX[id] = synth(id, 4.0 if id in ["water", "wind"] else 2.0, true)
 
 
 func synth(id: String, dur: float, loop: bool) -> AudioStreamWAV:
@@ -1025,7 +1124,7 @@ func synth(id: String, dur: float, loop: bool) -> AudioStreamWAV:
 	var n := int(dur * rate)
 	var data_ := PackedByteArray()
 	data_.resize(n * 2)
-	var st := [0.0, 0.0]
+	var st := [0.0, 0.0, 0.0, 0.0]
 	for i in n:
 		var v := clampf(sample(id, float(i) / rate, float(i) / n, st), -1.0, 1.0)
 		data_.encode_s16(i * 2, int(v * 32000))
@@ -1080,11 +1179,21 @@ func sample(id: String, t: float, k: float, st: Array) -> float:
 			st[1] += ((n - st[0]) - st[1]) * 0.4
 			return st[1] * 0.12
 		"water":
+			# Low wash plus bright lapping splashes, three per loop.
 			st[0] += (n - st[0]) * 0.03
-			return st[0] * 3.0 * (0.7 + 0.3 * sin(TAU * 0.5 * t))
+			st[1] += (n - st[1]) * 0.35
+			var lap := pow(maxf(0.0, sin(TAU * 3.0 * k)), 6.0)
+			return st[0] * 2.4 + (n - st[1]) * 0.35 * lap
 		"wind":
+			# Whistling resonance that sweeps in pitch, in two gusts per loop.
+			var f := 420.0 + 180.0 * sin(TAU * k) + 70.0 * sin(TAU * 3.0 * k)
+			var r := 0.996
+			var y: float = 2.0 * r * cos(TAU * f / 22050.0) * st[2] - r * r * st[3] + (1.0 - r) * n
+			st[3] = st[2]
+			st[2] = y
 			st[0] += (n - st[0]) * 0.01
-			return st[0] * 5.0 * (0.6 + 0.4 * sin(TAU * 0.5 * t))
+			var gust := 0.5 + 0.5 * sin(TAU * 2.0 * k - 1.0)
+			return y * 1.2 * (0.25 + 0.75 * gust) + st[0] * 0.55 * gust
 	return 0.0
 
 

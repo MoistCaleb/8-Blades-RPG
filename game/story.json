@@ -1582,6 +1582,33 @@
     "icon": "..."
    },
    {
+    "say": "merlin",
+    "text": "A sword is only half of it. Watch the light, not my hands."
+   },
+   {
+    "bolt": "merlin",
+    "at": "player",
+    "t": 0.9
+   },
+   {
+    "fall": "player"
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "rise": "player"
+   },
+   {
+    "emote": "player",
+    "icon": "?"
+   },
+   {
+    "say": "merlin",
+    "text": "Lesson one: duck.",
+    "face": "happy"
+   },
+   {
     "fade": "out",
     "t": 0.75
    },
@@ -1613,6 +1640,25 @@
    },
    {
     "wait": 0.5
+   },
+   {
+    "say": "merlin",
+    "text": "Good. Now this."
+   },
+   {
+    "bolt": "merlin",
+    "at": "player",
+    "t": 0.7,
+    "deflect": true
+   },
+   {
+    "emote": "player",
+    "icon": "!"
+   },
+   {
+    "say": "merlin",
+    "text": "Steel and spellwork. You'll need both where you're going.",
+    "face": "happy"
    },
    {
     "fade": "out",
@@ -1700,7 +1746,7 @@
    {
     "place": "merlin",
     "at": [
-     7,
+     9,
      4
     ],
     "dir": "left"
@@ -1711,6 +1757,23 @@
    },
    {
     "wait": 0.5
+   },
+   {
+    "bolt": "merlin",
+    "at": "player",
+    "t": 0.45,
+    "deflect": true
+   },
+   {
+    "bolt": "merlin",
+    "at": "player",
+    "t": 0.4,
+    "deflect": true
+   },
+   {
+    "approach": "merlin",
+    "to": "player",
+    "spd": 2
    },
    {
     "swing": "merlin",
@@ -1934,6 +1997,61 @@
    },
    {
     "wait": 1.25
+   },
+   {
+    "say": "merlin",
+    "text": "Answers. Hmph."
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "say": "merlin",
+    "text": "As if I'd let him walk out there alone.",
+    "face": "happy"
+   },
+   {
+    "turn": "merlin",
+    "dir": "down"
+   },
+   {
+    "zoom": 1.1
+   },
+   {
+    "wait": 0.75
+   },
+   {
+    "pocket": "merlin",
+    "tiles": "HCFKQA",
+    "t": 4.0
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "say": "merlin",
+    "text": "Pocket dimension. Fits a whole cottage. Never the good socks, somehow.",
+    "face": "happy"
+   },
+   {
+    "turn": "merlin",
+    "dir": "up"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "zoom": 1.6
+   },
+   {
+    "walk": "merlin",
+    "path": "RUUUUU"
+   },
+   {
+    "hide": "merlin"
+   },
+   {
+    "wait": 0.75
    },
    {
     "fade": "out",

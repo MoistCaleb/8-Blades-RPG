@@ -105,11 +105,13 @@ var sfx := {}
 var players: Array = []
 # music: 16th-note sequencer whose tempo follows the combo
 const BPM := 112.0
+const CAL_N := 16
 const CHORDS := [0, -4, 3, -2]  # Am F C G, semitones from A
 var mus := {}
 var mbeat := 0.0            # music clock, in beats (when notes are triggered)
 var calib := 0.0            # extra audio delay in seconds, from the sync screen
 var cal_taps: Array = []
+var calibrated := false     # once synced, calib is the WHOLE audio delay
 const SYNC_BTN := Rect2(160, 860, 400, 90)
 var step := 0               # absolute 16th-note count
 var font: Font
@@ -128,7 +130,9 @@ func _ready() -> void:
 		build_id = FileAccess.get_file_as_string("res://version.txt").strip_edges().left(7)
 	var cf := ConfigFile.new()
 	if cf.load("user://sync.cfg") == OK:
-		calib = cf.get_value("audio", "calib", 0.0)
+		if cf.has_section_key("audio", "lat"):
+			calib = cf.get_value("audio", "lat")
+			calibrated = true
 	for i in 6:
 		var pl := AudioStreamPlayer.new()
 		add_child(pl)
@@ -730,25 +734,32 @@ func speed() -> float:
 
 
 func calib_tap() -> void:
-	var b := hb()
-	var off := b - roundf(b)  # beats; + means you tapped after the heard kick
+	var b := touch_b
+	var off := (b - roundf(b)) * 60.0 / BPM / speed()  # seconds; + means you tapped after the heard kick
 	cal_taps.append(off)
-	if cal_taps.size() < 10:
+	if cal_taps.size() < CAL_N:
 		return
-	var v := cal_taps.slice(2)  # ignore the first taps while you find the beat
+	var v := cal_taps.slice(4)  # ignore the first taps while you find the beat
 	v.sort()
-	var med: float = (v[3] + v[4]) / 2.0
-	calib = clampf(calib + med * 60.0 / BPM, -0.2, 0.5)
+	var med: float = (v[v.size() / 2 - 1] + v[v.size() / 2]) / 2.0
+	calib = clampf(audio_lat() + med, -0.1, 0.6)
+	calibrated = true
 	var cf := ConfigFile.new()
-	cf.set_value("audio", "calib", calib)
+	cf.set_value("audio", "lat", calib)
 	cf.save("user://sync.cfg")
-	add_float("Synced: %+d ms" % int(calib * 1000), Vector2(360, 760), Color(0.6, 1, 0.7))
+	add_float("Synced: %d ms" % int(calib * 1000), Vector2(360, 760), Color(0.6, 1, 0.7))
 	state = S.INTRO
+
+
+func audio_lat() -> float:
+	# Live engine estimate is unreliable on web (changes between launches), so a
+	# saved sync replaces it entirely rather than adding to it.
+	return calib if calibrated else clampf(AudioServer.get_output_latency(), 0.0, 0.3)
 
 
 func hb() -> float:
 	# Beat position as the player HEARS it: trails mbeat by the audio output delay.
-	var lat := clampf(AudioServer.get_output_latency(), 0.0, 0.3) + calib
+	var lat := audio_lat()
 	return mbeat - lat * BPM / 60.0 * speed()
 
 
@@ -1092,7 +1103,7 @@ func _draw() -> void:
 		S.INTRO:
 			msg = "8 BLADES\nbattle prototype\n\nTap to start"
 		S.CALIB:
-			msg = "Audio sync\n\nListen, then tap along\nwith the kick drum\n\n%d / 10" % cal_taps.size()
+			msg = "Audio sync\n\nListen, then tap along\nwith the kick drum\n\n%d / %d%s" % [cal_taps.size(), CAL_N, ("   (%+d ms)" % int(cal_taps[-1] * 1000)) if cal_taps.size() > 0 else ""]
 		S.WIN:
 			if foe < ENEMIES.size() - 1:
 				msg = "%s defeated!\n\nTap for the next foe" % ENEMIES[foe].name
@@ -1108,7 +1119,7 @@ func _draw() -> void:
 		if state in [S.INTRO, S.WIN, S.LOSE]:
 			draw_rect(SYNC_BTN, Color(0.2, 0.22, 0.3))
 			draw_rect(SYNC_BTN, Color(0.6, 0.65, 0.8), false, 3)
-			txt("Sync audio  (%+d ms)" % int(calib * 1000), SYNC_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
+			txt(("Sync audio  (%d ms)" % int(calib * 1000)) if calibrated else "Sync audio", SYNC_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
 
 
 func vis_delay(dd: float) -> float:

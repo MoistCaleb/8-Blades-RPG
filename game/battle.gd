@@ -1,6 +1,6 @@
 extends Node2D
 ## Battle prototype: timed 4-hit combos, mid-combo blade switching,
-## break shields, blade throw (swipe up + catch), and varied enemy attacks
+## break shields, blade throw (swipe up, swipe again to recall), parry, and varied enemy attacks
 ## (strike, feint, flurry, unblockable = swipe sideways).
 
 const W := 720.0
@@ -20,9 +20,9 @@ const P_MAX := 100
 const E_MAX := 260
 const SHIELD_MAX := 4
 const SWIPE_DIST := 40.0
-const CATCH_OUT := 0.25   # blade flight to enemy
-const CATCH_TARGET := 0.8 # when it reaches Arthur again
-const CATCH_TIME := 1.0
+const FLY_TIME := 0.25   # blade flight to / from the enemy
+const PARRY := 0.1       # tap this soon after ! to parry
+const PARRY_DMG := 8
 # kind: [weight, damage, dodge window]
 const ATTACKS := {
 	"strike": [40, 12, 0.3],
@@ -38,7 +38,7 @@ const BLADES := [
 ]
 const EL_COL := {"light": Color(1.0, 0.85, 0.3), "wind": Color(0.4, 0.9, 0.7), "fire": Color(1.0, 0.45, 0.2)}
 
-enum S { INTRO, P_GAP, P_RING, P_CATCH, E_WAIT, E_WINDUP, E_FEINT, E_STRIKE, E_GAP, WIN, LOSE }
+enum S { INTRO, P_GAP, P_RING, P_FLY, E_WAIT, E_WINDUP, E_FEINT, E_STRIKE, E_GAP, WIN, LOSE }
 
 const ENEMY_POS := Vector2(360, 380)
 const ARTHUR_POS := Vector2(360, 820)
@@ -61,9 +61,8 @@ var dodge_dir := -1.0
 var kind := "strike"
 var flurry_left := 0
 var feinted := false
-var lost := [0, 0, 0]       # turns a dropped blade stays unavailable
-var catch_bonus := false
-var thrown := -1
+var thrown := -1            # blade lodged in the enemy (-1 = none)
+var fly_out := true
 # touch tracking
 var touch_start := Vector2.ZERO
 var swipe_done := true
@@ -94,7 +93,7 @@ func reset() -> void:
 	weak = ["wind", "fire"]
 	broken_turns = 0
 	blade = 0
-	lost = [0, 0, 0]
+	thrown = -1
 	floats.clear()
 	start_player_turn()
 
@@ -102,15 +101,12 @@ func reset() -> void:
 func start_player_turn() -> void:
 	hit = 0
 	last_blade = -1
-	catch_bonus = false
 	pending = false
 	state = S.P_GAP
 	t = -0.4  # short lead-in before the first ring
 
 
 func end_player_turn() -> void:
-	for i in lost.size():
-		lost[i] = maxi(lost[i] - 1, 0)
 	if broken_turns > 0:
 		broken_turns -= 1
 		if broken_turns == 0:
@@ -190,9 +186,13 @@ func _process(delta: float) -> void:
 		S.E_WAIT:
 			if t >= 0.6:
 				next_attack()
-		S.P_CATCH:
-			if t > CATCH_TIME:
-				catch_result(false)
+		S.P_FLY:
+			if t >= FLY_TIME:
+				if hit >= 4:
+					end_player_turn()
+				else:
+					state = S.P_GAP
+					t = 0.0
 		S.E_WINDUP:
 			if t >= windup:
 				if kind == "feint" and not feinted:
@@ -222,7 +222,8 @@ func _process(delta: float) -> void:
 
 # ---------- actions ----------
 
-func tap_attack(tt: float, throw := false) -> void:
+func tap_attack(tt: float, act := "") -> void:
+	var throw := act != ""
 	var d := absf(tt - RING_TARGET)
 	var q := 0.0
 	var label := ""
@@ -237,6 +238,8 @@ func tap_attack(tt: float, throw := false) -> void:
 		end_player_turn()
 		return
 
+	if act == "recall":
+		blade = thrown
 	var b: Dictionary = BLADES[blade]
 	var mult := q
 	if hit == 3:
@@ -244,9 +247,6 @@ func tap_attack(tt: float, throw := false) -> void:
 	if last_blade != -1 and last_blade != blade:
 		mult *= 1.2
 		add_float("Switch!", ARTHUR_POS + Vector2(0, -130), b.col)
-	if catch_bonus:
-		mult *= 1.3
-		catch_bonus = false
 	if throw:
 		mult *= 1.3
 	if broken_turns > 0:
@@ -254,13 +254,13 @@ func tap_attack(tt: float, throw := false) -> void:
 	var dmg := int(round(b.dmg * mult))
 	e_hp -= dmg
 	shake = 6.0 if hit == 3 else 3.0
-	add_float("%s%s  %d" % ["Throw " if throw else "", label, dmg], ENEMY_POS + Vector2(randf_range(-60, 60), -150), b.col)
+	add_float("%s%s  %d" % [{"": "", "throw": "Throw ", "recall": "Recall "}[act], label, dmg], ENEMY_POS + Vector2(randf_range(-60, 60), -150), b.col)
 
 	var chip := 0
 	if b.el in weak:
 		chip = 2 if label == "PERFECT" else 1
 	if throw:
-		chip += 1  # thrown blades pierce
+		chip += 1  # thrown / ripped-out blades pierce
 	if broken_turns == 0 and chip > 0:
 		shields -= chip
 		if shields <= 0:
@@ -276,8 +276,13 @@ func tap_attack(tt: float, throw := false) -> void:
 		state = S.WIN
 		t = 0.0
 	elif throw:
-		thrown = blade
-		state = S.P_CATCH
+		fly_out = act == "throw"
+		if fly_out:
+			thrown = blade
+			blade = first_available()
+		else:
+			thrown = -1
+		state = S.P_FLY
 		t = 0.0
 	elif hit >= 4:
 		end_player_turn()
@@ -286,34 +291,15 @@ func tap_attack(tt: float, throw := false) -> void:
 		t = 0.0
 
 
-func catch_result(ok: bool) -> void:
-	if ok:
-		catch_bonus = true
-		add_float("Catch! next hit +30%", ARTHUR_POS + Vector2(0, -130), BLADES[thrown].col)
-	else:
-		lost[thrown] = 2
-		add_float("Dropped!", ARTHUR_POS + Vector2(0, -130), Color(1, 0.5, 0.4))
-		blade = first_available()
-	if hit >= 4:
-		end_player_turn()
-	else:
-		state = S.P_GAP
-		t = 0.0
-
-
 func first_available() -> int:
 	for i in BLADES.size():
-		if lost[i] == 0:
+		if i != thrown:
 			return i
 	return 0
 
 
 func can_throw() -> bool:
-	var n := 0
-	for i in lost.size():
-		if lost[i] == 0:
-			n += 1
-	return n >= 2
+	return thrown == -1
 
 
 func dodge(dir: float) -> void:
@@ -321,6 +307,18 @@ func dodge(dir: float) -> void:
 	dodge_dir = dir
 	add_float("Dodge!", ARTHUR_POS + Vector2(0, -130), Color(0.5, 1, 0.6))
 	resolve_attack()
+
+
+func parry() -> void:
+	e_hp -= PARRY_DMG
+	shake = 8.0
+	add_float("PARRY!  %d" % PARRY_DMG, ARTHUR_POS + Vector2(0, -130), Color(1, 0.95, 0.4))
+	if e_hp <= 0:
+		e_hp = 0
+		state = S.WIN
+		t = 0.0
+	else:
+		resolve_attack()
 
 
 func too_early() -> void:
@@ -375,10 +373,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		reset()
 		return
 
-	if state != S.P_CATCH:
+	if state != S.P_FLY:
 		for i in BLADES.size():
 			if blade_rect(i).has_point(p):
-				if lost[i] == 0:
+				if i != thrown:
 					blade = i
 				swipe_done = true
 				return
@@ -389,27 +387,42 @@ func _unhandled_input(event: InputEvent) -> void:
 				pending = true
 				press_t = t
 				pend_age = 0.0
-		S.P_CATCH:
-			if t > CATCH_OUT:
-				catch_result(absf(t - CATCH_TARGET) <= GOOD)
 		S.E_WINDUP, S.E_FEINT:
 			if kind != "unblock":
 				too_early()
 		S.E_STRIKE:
 			if kind != "unblock" and not early:
-				dodge(-1.0)
+				if t <= PARRY:
+					parry()
+				else:
+					dodge(-1.0)
 
 
 func on_swipe(d: Vector2) -> void:
-	if absf(d.y) > absf(d.x):
-		if d.y < 0 and pending and state == S.P_RING:
-			pending = false
-			tap_attack(press_t, can_throw())
-	elif kind == "unblock":
+	if pending and state == S.P_RING:
+		pending = false
+		if thrown != -1:
+			tap_attack(press_t, "recall")  # any swipe pulls the blade back
+		elif d.y < 0 and absf(d.y) > absf(d.x):
+			tap_attack(press_t, "throw")
+		else:
+			tap_attack(press_t)
+	elif kind == "unblock" and absf(d.x) > absf(d.y):
 		if state == S.E_STRIKE and not early:
 			dodge(signf(d.x))
 		elif state == S.E_WINDUP:
 			too_early()
+
+
+func sword(p: Vector2, ang: float, col: Color, sc := 1.0) -> void:
+	# Blade centered on p, pointing along ang.
+	var d := Vector2(cos(ang), sin(ang))
+	var n := Vector2(-d.y, d.x)
+	var tip := p + d * 60.0 * sc
+	var hilt := p - d * 30.0 * sc
+	draw_colored_polygon(PackedVector2Array([tip, hilt + n * 9.0 * sc, hilt - n * 9.0 * sc]), col)
+	draw_line(hilt + n * 22.0 * sc, hilt - n * 22.0 * sc, Color(0.85, 0.85, 0.9), 7 * sc)
+	draw_line(hilt, hilt - d * 22.0 * sc, Color(0.45, 0.3, 0.2), 8 * sc)
 
 
 func add_float(s: String, p: Vector2, c: Color) -> void:
@@ -484,18 +497,20 @@ func _draw() -> void:
 			txt("<  SWIPE  >", Vector2(360, ARTHUR_POS.y - 170), 64, Color(1, 0.3, 0.3))
 		else:
 			txt("!", Vector2(360, ARTHUR_POS.y - 150), 110, Color(1, 0.9, 0.2))
-	if state == S.P_CATCH:
-		var bp: Vector2
-		if t < CATCH_OUT:
-			bp = ARTHUR_POS.lerp(ENEMY_POS, t / CATCH_OUT)
-		else:
-			bp = ENEMY_POS.lerp(ARTHUR_POS, clampf((t - CATCH_OUT) / (CATCH_TARGET - CATCH_OUT), 0, 1.2))
-			var cr := lerpf(200.0, 70.0, clampf((t - CATCH_OUT) / (CATCH_TARGET - CATCH_OUT), 0, 1))
-			draw_arc(ARTHUR_POS, 70, 0, TAU, 48, Color(1, 1, 1, 0.55), 4)
-			draw_arc(ARTHUR_POS, cr, 0, TAU, 48, BLADES[thrown].col, 6)
-		var ang := t * 30.0
-		var off := Vector2(cos(ang), sin(ang)) * 45.0
-		draw_line(bp - off, bp + off, BLADES[thrown].col, 10)
+	var lodge := ENEMY_POS + Vector2(45, -30)
+	if state == S.P_FLY:
+		var k := clampf(t / FLY_TIME, 0, 1)
+		var fb := thrown if fly_out else blade
+		var a := ARTHUR_POS + Vector2(60, -60)
+		var bp := a.lerp(lodge, k) if fly_out else lodge.lerp(a, k)
+		for j in 4:  # trail
+			var tk := clampf(k - j * 0.08, 0, 1)
+			var tp := a.lerp(lodge, tk) if fly_out else lodge.lerp(a, tk)
+			draw_circle(tp, 18 - j * 4, Color(BLADES[fb].col, 0.5 - j * 0.12))
+		sword(bp, t * 40.0, BLADES[fb].col, 1.3)
+	elif thrown != -1:
+		draw_circle(lodge, 34 + sin(t * 8.0) * 4.0, Color(BLADES[thrown].col, 0.35))
+		sword(lodge, -2.2, BLADES[thrown].col, 1.3)
 
 	# Arthur
 	var ap := ARTHUR_POS
@@ -504,8 +519,7 @@ func _draw() -> void:
 	var bc: Color = BLADES[blade].col
 	draw_rect(Rect2(ap + Vector2(-32, -40), Vector2(64, 90)), Color(0.25, 0.4, 0.8))
 	draw_circle(ap + Vector2(0, -66), 28, Color(0.95, 0.8, 0.65))
-	if state != S.P_CATCH:
-		draw_line(ap + Vector2(34, 0), ap + Vector2(80, -90), bc, 8)
+	draw_line(ap + Vector2(34, 0), ap + Vector2(80, -90), bc, 8)
 	txt("Arthur", Vector2(360, 920), 26, Color(0.9, 0.9, 0.95))
 	bar(Rect2(210, 934, 300, 14), float(p_hp) / P_MAX, Color(0.35, 0.8, 0.45))
 
@@ -518,14 +532,15 @@ func _draw() -> void:
 	var hint := ""
 	match state:
 		S.P_GAP, S.P_RING:
-			hint = "Tap on the ring  /  swipe UP on it to throw"
-		S.P_CATCH:
-			hint = "Tap when the blade hits the circle to catch"
+			if thrown != -1:
+				hint = "Tap the ring  /  SWIPE on it to recall your blade"
+			else:
+				hint = "Tap the ring  /  swipe UP on it to throw"
 		S.E_WAIT, S.E_WINDUP, S.E_FEINT, S.E_STRIKE, S.E_GAP:
 			if kind == "unblock" and state != S.E_WAIT:
 				hint = "Unblockable: SWIPE sideways when it strikes"
 			else:
-				hint = "Tap on  !  to dodge  (watch for feints)"
+				hint = "Tap on  !  to dodge  (instantly = PARRY)"
 	txt(hint, Vector2(360, 1040), 24, Color(0.7, 0.72, 0.8))
 
 	# Blade bar
@@ -533,9 +548,9 @@ func _draw() -> void:
 		var b: Dictionary = BLADES[i]
 		var r := blade_rect(i)
 		draw_rect(r, Color(0.16, 0.17, 0.22))
-		if lost[i] > 0:
+		if i == thrown:
 			txt(b.name, Vector2(r.position.x + r.size.x / 2.0, r.position.y + 55), 28, Color(0.5, 0.5, 0.55), r.size.x)
-			txt("DROPPED", Vector2(r.position.x + r.size.x / 2.0, r.position.y + 100), 22, Color(1, 0.5, 0.4), r.size.x)
+			txt("IN ENEMY", Vector2(r.position.x + r.size.x / 2.0, r.position.y + 100), 22, Color(1, 0.5, 0.4), r.size.x)
 			continue
 		if i == blade:
 			draw_rect(r, b.col, false, 5)

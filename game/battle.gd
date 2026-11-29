@@ -40,6 +40,17 @@ const ENEMIES := [
 	{"name": "Green Knight", "hp": 340, "col": Color(0.12, 0.24, 0.15), "boss": true,
 		"atk": {"strike": 20, "feint": 15, "flurry": 15, "unblock": 15, "pincer": 10, "hold": 15, "ghost": 10}},
 ]
+const DUMMY := {"name": "Training Dummy", "hp": 999, "col": Color(0.35, 0.28, 0.2), "boss": false, "atk": {"strike": 1}}
+# Tutorial steps: [counted action, goal, instruction]
+const TUT := [
+	["hit", 4, "Tap when the ring closes\non the circle (on the kick)"],
+	["chain", 2, "Land all 4 hits in a row.\nThe 4th is a heavy hit"],
+	["switch", 3, "Tap another blade below,\nthen hit: switching = combo"],
+	["dodge", 3, "Enemy turn! Swipe TOWARD the\nside the red note comes from"],
+	["parry", 3, "Tap exactly on the beat\nto PARRY and hit back"],
+]
+const SKIP_BTN := Rect2(590, 40, 110, 70)
+const TUT_BTN := Rect2(160, 970, 400, 90)
 const COMBOS := {"light+wind": "Radiant Gale", "fire+wind": "Firestorm", "fire+light": "Solar Flare"}
 const PERKS := ["parry x2", "wide dodge", "parry burns"]
 const HEAT_MAX := 5
@@ -124,6 +135,9 @@ var calibrated := false     # once synced, calib is the WHOLE audio delay
 const SYNC_BTN := Rect2(160, 860, 400, 90)
 var step := 0               # absolute 16th-note count
 var font: Font
+var tut := -1               # tutorial step (-1 = off)
+var tut_n := 0
+var tut_done := false
 
 
 func _ready() -> void:
@@ -138,6 +152,7 @@ func _ready() -> void:
 			calib = cf.get_value("audio", "lat2")
 			vis = cf.get_value("audio", "vis", 0.0)
 			calibrated = true
+		tut_done = cf.get_value("game", "tut", false)
 	for i in 6:
 		var pl := AudioStreamPlayer.new()
 		add_child(pl)
@@ -151,6 +166,38 @@ func _ready() -> void:
 	mp.play()
 	gen_pb = mp.get_stream_playback()
 	gen_len = gen_pb.get_frames_available()
+
+
+func fd() -> Dictionary:
+	return DUMMY if tut >= 0 else ENEMIES[foe]
+
+
+func start_tut() -> void:
+	tut = 0
+	tut_n = 0
+	foe = 0
+	p_hp = P_MAX
+	start_fight()
+
+
+func tut_count(k: String) -> void:
+	if tut < 0 or tut >= TUT.size() or TUT[tut][0] != k:
+		return
+	tut_n += 1
+	if tut_n >= TUT[tut][1]:
+		tut += 1
+		tut_n = 0
+		add_float("Nice!", Vector2(360, 300), Color(0.6, 1, 0.7))
+		if tut >= TUT.size():
+			tut_done = true
+			save_cfg()
+
+
+func end_tut() -> void:
+	tut = -1
+	tut_done = true
+	save_cfg()
+	reset()
 
 
 func origin() -> Vector2:
@@ -168,7 +215,7 @@ func reset() -> void:
 
 func start_fight() -> void:
 	streak = 0
-	e_max = ENEMIES[foe].hp
+	e_max = fd().hp
 	e_hp = e_max
 	shields = SHIELD_MAX
 	new_weak()
@@ -219,13 +266,15 @@ func end_player_turn() -> void:
 	elif broken_turns > 0:
 		add_float("Stunned!", ENEMY_POS + Vector2(0, -150), Color(0.7, 0.8, 1.0))
 		start_player_turn()
+	elif tut >= 0 and tut < 3:
+		start_player_turn()  # tutorial: attack lessons skip the enemy turn
 	else:
 		plan_enemy_turn()
 		state = S.E_TURN
 
 
 func pick_attack() -> String:
-	var atk: Dictionary = ENEMIES[foe].atk
+	var atk: Dictionary = fd().atk
 	var total := 0
 	for k in atk:
 		total += atk[k]
@@ -246,7 +295,7 @@ func plan_enemy_turn() -> void:
 	# Every enemy strike lands on the beat; notes show up on the lane ahead of time.
 	strikes.clear()
 	parried = 0
-	if ENEMIES[foe].boss and not enraged and e_hp < e_max * 0.3:
+	if fd().boss and not enraged and e_hp < e_max * 0.3:
 		enraged = true  # bosses only: faster, denser attacks
 		shake = 12.0
 		add_float("ENRAGED!", ENEMY_POS + Vector2(0, -190), Color(1, 0.2, 0.2))
@@ -307,6 +356,11 @@ func _process(delta: float) -> void:
 		rg.t += delta
 	rings = rings.filter(func(rg): return rg.t < 0.4)
 	music(delta)
+	if tut >= 0:
+		e_hp = e_max if e_hp < e_max / 4 else e_hp
+		if tut >= TUT.size() and state != S.WIN:
+			state = S.WIN
+			t = 0.0
 	if hitstop > 0.0:
 		hitstop -= delta
 		queue_redraw()
@@ -405,6 +459,7 @@ func tap_attack(tt: float, act := "") -> void:
 		var pair: Array = [BLADES[last_blade].el, b.el]
 		pair.sort()
 		var cname: String = COMBOS[pair[0] + "+" + pair[1]]
+		tut_count("switch")
 		add_float(cname + "!", ARTHUR_POS + Vector2(0, -130), b.col)
 		match cname:
 			"Firestorm":
@@ -422,6 +477,9 @@ func tap_attack(tt: float, act := "") -> void:
 		mult *= 1.3
 	if broken_turns > 0:
 		mult *= 2.0
+	tut_count("hit")
+	if hit == 3:
+		tut_count("chain")
 	if label == "PERFECT":
 		streak += 1
 	mult *= 1.0 + 0.05 * mini(streak, 10)
@@ -493,6 +551,7 @@ func dodge(dir: float) -> void:
 	dodged_flash = 0.3
 	play("whoosh", 1.3)
 	dodge_dir = dir
+	tut_count("dodge")
 	add_float("Dodge!", ARTHUR_POS + Vector2(0, -130), Color(0.5, 1, 0.6))
 
 
@@ -537,6 +596,10 @@ func end_enemy_turn() -> void:
 		hurt_enemy(20)
 		if state == S.WIN:
 			return
+	if tut >= 3:
+		stun_next = false
+		plan_enemy_turn()  # tutorial: defense lessons repeat enemy turns
+		return
 	new_weak()
 	add_float("Weak to " + String(weak[0]).to_upper(), ENEMY_POS + Vector2(0, 160), EL_COL[weak[0]])
 	start_player_turn()
@@ -561,6 +624,7 @@ func parry() -> void:
 	play("clang", 1.2)
 	rings.append({"p": ARTHUR_POS + Vector2(0, -40), "c": Color(1, 0.9, 0.3), "t": 0.0})
 	burst(ARTHUR_POS + Vector2(0, -80), Color(1, 0.9, 0.3), 16)
+	tut_count("parry")
 	add_float("PARRY!  %d" % pd, ARTHUR_POS + Vector2(0, -130), Color(1, 0.95, 0.4))
 	if e_hp <= 0:
 		e_hp = 0
@@ -630,6 +694,8 @@ func take_hit(kind: String) -> void:
 	play("hurt")
 	burst(ARTHUR_POS + Vector2(0, -20), Color(1, 0.3, 0.3), 10)
 	add_float("-%d" % dmg, ARTHUR_POS + Vector2(0, -120), Color(1, 0.35, 0.35))
+	if tut >= 0 and p_hp < 30:
+		p_hp = P_MAX  # can't lose the tutorial
 	if p_hp <= 0:
 		p_hp = 0
 		state = S.LOSE
@@ -685,12 +751,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			save_sync()
 		return
 	if state in [S.INTRO, S.WIN, S.LOSE] and SYNC_BTN.has_point(p):
+		tut = -1
 		state = S.CALIB
 		cal_phase = 0
 		cal_taps.clear()
 		return
 	if state == S.INTRO:
-		reset()
+		if TUT_BTN.has_point(p) or not tut_done:
+			start_tut()
+		else:
+			reset()
+		return
+	if tut >= 0 and SKIP_BTN.has_point(p):
+		end_tut()
+		return
+	if state == S.WIN and tut >= 0:
+		if t > 0.8:
+			end_tut()
 		return
 	if (state == S.WIN or state == S.LOSE) and t > 0.8:
 		if state == S.LOSE:
@@ -765,11 +842,18 @@ func calib_tap() -> void:
 	cal_phase = 1
 
 
-func save_sync() -> void:
+func save_cfg() -> void:
 	var cf := ConfigFile.new()
-	cf.set_value("audio", "lat2", calib)
-	cf.set_value("audio", "vis", vis)
+	cf.load("user://sync.cfg")
+	if calibrated:
+		cf.set_value("audio", "lat2", calib)
+		cf.set_value("audio", "vis", vis)
+	cf.set_value("game", "tut", tut_done)
 	cf.save("user://sync.cfg")
+
+
+func save_sync() -> void:
+	save_cfg()
 	add_float("Synced: sound %d / picture %+d ms" % [int(calib * 1000), int(vis * 1000)], Vector2(360, 760), Color(0.6, 1, 0.7))
 	state = S.INTRO
 
@@ -974,7 +1058,7 @@ func _draw() -> void:
 
 	# Enemy
 	var ep := ENEMY_POS
-	var ec: Color = ENEMIES[foe].col
+	var ec: Color = fd().col
 	if enraged:
 		ec = ec.lerp(Color(0.6, 0.05, 0.05), 0.4 + 0.2 * sin(t * 10.0))
 	var h := vb()
@@ -1000,7 +1084,7 @@ func _draw() -> void:
 	var eye := Color(0.5, 0.5, 0.6) if broken_turns > 0 else Color(1, 0.25, 0.1)
 	draw_circle(ep + Vector2(-38, -20), 12, eye)
 	draw_circle(ep + Vector2(38, -20), 12, eye)
-	txt(ENEMIES[foe].name + ("  - MINI-BOSS" if ENEMIES[foe].boss else ""), Vector2(360, 196), 30, Color(0.9, 0.9, 0.95))
+	txt(fd().name + ("  - MINI-BOSS" if fd().boss else ""), Vector2(360, 196), 30, Color(0.9, 0.9, 0.95))
 	bar(Rect2(160, 212, 400, 16), float(e_hp) / e_max, Color(0.85, 0.25, 0.25))
 
 	# Break shields: count + weakness icons
@@ -1188,6 +1272,18 @@ func _draw() -> void:
 		c.a = a
 		txt(f.s, f.p + Vector2(0, -60.0 * f.t), 34, c)
 
+	# Tutorial panel
+	if tut >= 0 and tut < TUT.size():
+		draw_rect(Rect2(20, 40, 560, 130), Color(0.1, 0.12, 0.2, 0.92))
+		draw_rect(Rect2(20, 40, 560, 130), Color(0.6, 1, 0.7), false, 3)
+		var tl: PackedStringArray = String(TUT[tut][2]).split("\n")
+		for i in tl.size():
+			txt(tl[i], Vector2(300, 82 + i * 36), 28, Color(1, 1, 1), 540)
+		txt("Step %d/%d   %d / %d" % [tut + 1, TUT.size(), tut_n, TUT[tut][1]], Vector2(300, 158), 20, Color(0.6, 1, 0.7), 540)
+		draw_rect(SKIP_BTN, Color(0.2, 0.22, 0.3))
+		draw_rect(SKIP_BTN, Color(0.6, 0.65, 0.8), false, 3)
+		txt("Skip", SKIP_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
+
 	# Overlays
 	var msg := ""
 	match state:
@@ -1199,8 +1295,10 @@ func _draw() -> void:
 			else:
 				msg = "Sync 2/2: picture\n\nDoes the ring close\nbefore or after the kick?\n\npicture %+d ms" % int(vis * 1000)
 		S.WIN:
-			if foe < ENEMIES.size() - 1:
-				msg = "%s defeated!\n\nTap for the next foe" % ENEMIES[foe].name
+			if tut >= 0:
+				msg = "Training complete!\n\nTap to fight " + ENEMIES[0].name
+			elif foe < ENEMIES.size() - 1:
+				msg = "%s defeated!\n\nTap for the next foe" % fd().name
 			else:
 				msg = "Victory!\nAll foes defeated\n\nTap to play again"
 		S.LOSE:
@@ -1223,6 +1321,10 @@ func _draw() -> void:
 		if state in [S.INTRO, S.WIN, S.LOSE]:
 			draw_rect(SYNC_BTN, Color(0.2, 0.22, 0.3))
 			draw_rect(SYNC_BTN, Color(0.6, 0.65, 0.8), false, 3)
+			if state == S.INTRO:
+				draw_rect(TUT_BTN, Color(0.2, 0.22, 0.3))
+				draw_rect(TUT_BTN, Color(0.6, 0.65, 0.8), false, 3)
+				txt("Training", TUT_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
 			txt(("Sync audio  (%d ms)" % int(calib * 1000)) if calibrated else "Sync audio", SYNC_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
 
 

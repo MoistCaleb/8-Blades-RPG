@@ -90,7 +90,8 @@ const DEMO_BLADES := [
 	{"name": "Shamshir", "el": "fire", "col": Color(1.0, 0.45, 0.2), "dmg": 9},
 ]
 const CLARENT := {"name": "Clarent", "el": "steel", "col": Color(0.85, 0.88, 0.97), "dmg": 9}
-const EL_COL := {"steel": Color(0.85, 0.88, 0.97), "light": Color(1.0, 0.85, 0.3), "wind": Color(0.4, 0.9, 0.7), "fire": Color(1.0, 0.45, 0.2)}
+const STICK := {"name": "Wooden Stick", "el": "wood", "col": Color(0.62, 0.44, 0.26), "dmg": 9}
+const EL_COL := {"wood": Color(0.62, 0.44, 0.26), "steel": Color(0.85, 0.88, 0.97), "light": Color(1.0, 0.85, 0.3), "wind": Color(0.4, 0.9, 0.7), "fire": Color(1.0, 0.45, 0.2)}
 
 enum S { INTRO, P_GAP, P_RING, P_FLY, E_TURN, WIN, LOSE, CALIB }
 
@@ -249,7 +250,7 @@ func _ready() -> void:
 		# Story fights: only the blades Arthur has earned (each one's story flag is its lowercase name)
 		blades = DEMO_BLADES.filter(func(b): return Game.flags.has(String(b.name).to_lower()))
 		if blades.is_empty():
-			blades = [CLARENT]  # chapter 1 and before: Clarent only
+			blades = [CLARENT] if Game.flags.has("clarent") else [STICK]  # before Clarent: a wooden stick
 		if blades.size() == 1:
 			weak = []  # one blade: no elemental weakness, only PERFECT hits wear down shields
 	if Game.foe == -3:   # opened from world settings: go straight to the sync screen

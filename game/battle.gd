@@ -27,6 +27,7 @@ const ATTACKS := {
 	"feint": [25, 12, 0.3],
 	"flurry": [20, 6, 0.22],
 	"unblock": [15, 22, 0.4],
+	"pincer": [15, 14, 0.3],  # both sides at once: tap to block
 }
 
 const BLADES := [
@@ -191,6 +192,10 @@ func plan_enemy_turn() -> void:
 			"unblock":
 				strikes.append(mk(b + 1.0, "unblock", false, true))
 				b += 3.0
+			"pincer":
+				strikes.append(mk(b + 1.0, "pincer", false, true))
+				strikes[-1].dir = 0.0  # comes from both sides
+				b += 3.0
 			_:
 				strikes.append(mk(b, "strike"))
 				b += 2.0
@@ -260,7 +265,7 @@ func _process(delta: float) -> void:
 					continue
 				if s.ann and h > s.b - 1.5:
 					s.ann = false
-					add_float("Flurry x3!" if s.kind == "flurry" else "UNBLOCKABLE", ENEMY_POS + Vector2(0, -160), Color(1, 0.3, 0.3) if s.kind == "unblock" else Color(1, 0.7, 0.3))
+					add_float({"flurry": "Flurry x3!", "unblock": "UNBLOCKABLE", "pincer": "PINCER - TAP!"}[s.kind], ENEMY_POS + Vector2(0, -160), Color(1, 0.3, 0.3) if s.kind == "unblock" else Color(1, 0.7, 0.3))
 				if s.fake and h > s.b - 0.3:
 					s.done = true  # the fake pulls back just before the beat
 					lunge = 0.3
@@ -381,6 +386,12 @@ func dodge(dir: float) -> void:
 	add_float("Dodge!", ARTHUR_POS + Vector2(0, -130), Color(0.5, 1, 0.6))
 
 
+func block() -> void:
+	shake = 4.0
+	play("clang", 0.8)
+	add_float("Block", ARTHUR_POS + Vector2(0, -130), Color(0.7, 0.85, 1))
+
+
 func parry() -> void:
 	streak += 1
 	e_hp -= PARRY_DMG
@@ -424,7 +435,15 @@ func enemy_input(dir: float) -> void:
 	lunge = 0.25
 	lunge_fake = false
 	lunge_side = -s.dir
-	if dir == 0.0:
+	if s.kind == "pincer":
+		if dir != 0.0:
+			add_float("Can't dodge - TAP!", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
+			take_hit(s.kind)
+		elif absf(d) <= PERFECT:
+			parry()
+		else:
+			block()
+	elif dir == 0.0:
 		if absf(d) <= PERFECT:
 			parry()
 		else:
@@ -730,7 +749,7 @@ func _draw() -> void:
 	elif state == S.E_TURN:
 		for st in strikes:
 			if not st.done:
-				notes.append([st.b, Color(1, 0.55, 0.2) if st.fake else Color(1, 0.25, 0.25), 2 if st.fake else (3 if st.kind == "unblock" else 1), st.dir])
+				notes.append([st.b, Color(1, 0.55, 0.2) if st.fake else (Color(0.75, 0.4, 1) if st.kind == "pincer" else Color(1, 0.25, 0.25)), 2 if st.fake else (3 if st.kind == "unblock" else 1), st.dir])
 	if state in [S.P_GAP, S.P_RING, S.P_FLY, S.E_TURN]:
 		var pulse := pow(1.0 - fmod(h + 10.0, 1.0), 3)  # thumps on each beat
 		for sd in [-1.0, 1.0]:
@@ -741,7 +760,7 @@ func _draw() -> void:
 			if dd < 0.0 or dd > 2.0:
 				continue
 			# Enemy notes come only from the side the attack comes from (opposite the dodge).
-			for sd in ([-1.0, 1.0] if nt[2] == 0 else [-nt[3]]):
+			for sd in ([-1.0, 1.0] if nt[2] == 0 or nt[3] == 0.0 else [-nt[3]]):
 				var np := HIT + Vector2(sd * (R_TARGET + dd * LANE_PX), 0)
 				var c: Color = nt[1]
 				match nt[2]:
@@ -752,6 +771,8 @@ func _draw() -> void:
 						draw_colored_polygon(PackedVector2Array([np + Vector2(0, -z), np + Vector2(z, 0), np + Vector2(0, z), np + Vector2(-z, 0)]), c)
 						if nt[2] == 3:
 							draw_polyline(PackedVector2Array([np + Vector2(0, -z - 6), np + Vector2(z + 6, 0), np + Vector2(0, z + 6), np + Vector2(-z - 6, 0), np + Vector2(0, -z - 6)]), Color(1, 1, 1), 3)
+						if nt[3] == 0.0:
+							continue  # pincer: no dodge arrow
 						var ad: float = nt[3] * z * 0.6  # arrow = dodge direction
 						draw_colored_polygon(PackedVector2Array([np + Vector2(ad, 0), np + Vector2(-ad * 0.6, -z * 0.5), np + Vector2(-ad * 0.6, z * 0.5)]), Color(1, 1, 1))
 					2:
@@ -764,7 +785,9 @@ func _draw() -> void:
 				var r := lerpf(R_TARGET, R_START, clampf(dd, 0.0, 1.0))
 				var w := 14.0 if nt[2] == 3 else 8.0
 				draw_arc(HIT, maxf(r, 8.0), 0, TAU, 64, Color(nt[1], 0.6 if nt[2] == 2 else 1.0), w)
-				if nt[2] in [1, 3]:
+				if nt[2] == 1 and nt[3] == 0.0:
+					txt("TAP!", HIT + Vector2(0, -130), 44, Color(0.85, 0.6, 1))
+				elif nt[2] in [1, 3]:
 					txt("<<  SWIPE" if nt[3] < 0 else "SWIPE  >>", HIT + Vector2(nt[3] * 130, 12), 40, Color(1, 0.35, 0.35) if nt[2] == 3 else Color(1, 1, 1))
 	var lodge := ENEMY_POS + Vector2(45, -30)
 	if state == S.P_FLY:
@@ -786,7 +809,10 @@ func _draw() -> void:
 		var sk := 1.0 - lunge / 0.25
 		var x0 := 360.0 + lunge_side * 300.0
 		var x1 := lerpf(x0, 360.0 - lunge_side * 200.0, sk)
-		draw_line(Vector2(x0, ARTHUR_POS.y - 60), Vector2(x1, ARTHUR_POS.y - 20), Color(1, 0.3, 0.3, 1.0 - sk), 10)
+		for sd in ([-1.0, 1.0] if lunge_side == 0.0 else [lunge_side]):
+			x0 = 360.0 + sd * 300.0
+			x1 = lerpf(x0, 360.0 - sd * 200.0, sk)
+			draw_line(Vector2(x0, ARTHUR_POS.y - 60), Vector2(x1, ARTHUR_POS.y - 20), Color(1, 0.3, 0.3, 1.0 - sk), 10)
 
 	# Arthur
 	var ap := ARTHUR_POS
@@ -813,7 +839,9 @@ func _draw() -> void:
 			else:
 				hint = "Tap as the ring lands  /  swipe UP to throw"
 		S.E_TURN:
-			if ns != null and ns.kind == "unblock":
+			if ns != null and ns.kind == "pincer":
+				hint = "Both sides: TAP to block (on the beat = PARRY)"
+			elif ns != null and ns.kind == "unblock":
 				hint = "Unblockable: SWIPE the arrow's way (can't parry)"
 			else:
 				hint = "SWIPE the arrow's way to dodge  /  tap ON the beat to PARRY"

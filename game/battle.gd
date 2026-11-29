@@ -941,7 +941,7 @@ func bar(r: Rect2, frac: float, col: Color) -> void:
 func _draw() -> void:
 	var vs := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.08, 0.09, 0.13))
-	draw_string(font, Vector2(8, vs.y - 8), build_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.35))
+	draw_string(font, origin() + Vector2(0, H - 60), "build " + build_id, HORIZONTAL_ALIGNMENT_CENTER, W, 20, Color(1, 1, 1, 0.5))
 	var o := origin() + Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
 	draw_set_transform(o)
 	draw_rect(Rect2(0, 600, W, 380), Color(0.11, 0.14, 0.12))

@@ -27,6 +27,7 @@ jobs:
       - name: Export for web
         run: |
           mkdir -p build/web
+          echo "$GITHUB_SHA" > game/version.txt
           godot --headless --path game --import || true
           godot --headless --path game --export-release "Web" ../build/web/index.html
       - uses: actions/upload-pages-artifact@v3

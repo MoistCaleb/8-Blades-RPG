@@ -77,6 +77,7 @@ var broken_turns := 0
 var strikes: Array = []     # enemy turn: {b, kind, fake, done, locked, ann}
 var lunge := 0.0            # enemy lunge pose timer
 var lunge_fake := false
+var build_id := "dev"
 var lunge_side := 0.0       # side the attack came from
 var dodged_flash := 0.0
 var dodge_dir := -1.0
@@ -118,6 +119,13 @@ func _ready() -> void:
 	font = ThemeDB.fallback_font
 	randomize()
 	build_sfx()
+	if OS.has_feature("web"):
+		# The PWA service worker caches the old build; apply new deploys right away.
+		JavaScriptBridge.pwa_update_available.connect(func(): JavaScriptBridge.pwa_update())
+		if JavaScriptBridge.pwa_needs_update():
+			JavaScriptBridge.pwa_update()
+	if FileAccess.file_exists("res://version.txt"):
+		build_id = FileAccess.get_file_as_string("res://version.txt").strip_edges().left(7)
 	var cf := ConfigFile.new()
 	if cf.load("user://sync.cfg") == OK:
 		calib = cf.get_value("audio", "calib", 0.0)
@@ -857,6 +865,7 @@ func bar(r: Rect2, frac: float, col: Color) -> void:
 func _draw() -> void:
 	var vs := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.08, 0.09, 0.13))
+	draw_string(font, Vector2(8, vs.y - 8), build_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.35))
 	var o := origin() + Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
 	draw_set_transform(o)
 	draw_rect(Rect2(0, 600, W, 380), Color(0.11, 0.14, 0.12))

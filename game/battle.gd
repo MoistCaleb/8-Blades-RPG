@@ -65,6 +65,7 @@ var swipe_done := true
 var pending := false        # ring tap waiting to see if it becomes a swipe
 var press_t := 0.0          # beat position of the press
 var touch_b := 0.0          # beat position of the latest touch-down
+var e_pending := false      # enemy-turn touch waiting to become a swipe or a tap
 var target := 0.0           # beat the current ring lands on
 var pend_age := 0.0
 var floats: Array = []
@@ -166,7 +167,8 @@ func pick_attack() -> String:
 
 
 func mk(b: float, k: String, fake := false, ann := false) -> Dictionary:
-	return {"b": b, "kind": k, "fake": fake, "done": false, "locked": false, "ann": ann}
+	var dir := -1.0 if randf() < 0.5 else 1.0  # which way you must swipe to dodge
+	return {"b": b, "kind": k, "fake": fake, "done": false, "locked": false, "ann": ann, "dir": dir}
 
 
 func plan_enemy_turn() -> void:
@@ -178,6 +180,8 @@ func plan_enemy_turn() -> void:
 			"flurry":
 				for j in 3:
 					strikes.append(mk(b + j * 0.5, "flurry", false, j == 0))
+					if j > 0:
+						strikes[-1].dir = -strikes[-2].dir  # flurries zig-zag
 				b += 3.0
 			"feint":
 				strikes.append(mk(b, "strike", true))
@@ -245,6 +249,11 @@ func _process(delta: float) -> void:
 					state = S.P_GAP
 		S.E_TURN:
 			var h := hb()
+			if e_pending:
+				pend_age += delta
+				if pend_age > 0.4:
+					e_pending = false
+					enemy_input(0.0)
 			for s in strikes:
 				if s.done:
 					continue
@@ -255,7 +264,7 @@ func _process(delta: float) -> void:
 					s.done = true  # the fake pulls back just before the beat
 					lunge = 0.3
 					lunge_fake = true
-				elif not s.fake and h > s.b + ATTACKS[s.kind][2]:
+				elif not s.fake and not e_pending and h > s.b + ATTACKS[s.kind][2]:
 					s.done = true
 					take_hit(s.kind)
 					if state != S.E_TURN:
@@ -398,12 +407,12 @@ func enemy_input(dir: float) -> void:
 		return
 	var d: float = touch_b - s.b
 	if s.fake:
-		if dir == 0.0 and d > -1.0:
+		if d > -1.0:  # dodging or parrying a feint both count as biting
 			var real = strikes[strikes.find(s) + 1]
 			too_early(real, "Fooled!")
 		return
-	if s.locked or (s.kind == "unblock") != (dir != 0.0):
-		return
+	if s.locked or (s.kind == "unblock" and dir == 0.0):
+		return  # unblockables can't be parried
 	if d < -ATTACKS[s.kind][2]:
 		if d > (-0.45 if s.kind == "flurry" else -1.2):
 			too_early(s)
@@ -411,10 +420,17 @@ func enemy_input(dir: float) -> void:
 	s.done = true
 	lunge = 0.25
 	lunge_fake = false
-	if dir == 0.0 and absf(d) <= PERFECT:
-		parry()
+	if dir == 0.0:
+		if absf(d) <= PERFECT:
+			parry()
+		else:
+			add_float("Parry missed", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
+			take_hit(s.kind)
+	elif dir == s.dir:
+		dodge(dir)
 	else:
-		dodge(dir if dir != 0.0 else -1.0)
+		add_float("Wrong way!", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
+		take_hit(s.kind)
 
 
 func take_hit(kind: String) -> void:
@@ -457,6 +473,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if pending:
 			pending = false
 			tap_attack(press_t)
+		if e_pending:
+			e_pending = false
+			if state == S.E_TURN:
+				enemy_input(0.0)
 		return
 
 	touch_start = event.position
@@ -490,7 +510,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				press_t = hb()
 				pend_age = 0.0
 		S.E_TURN:
-			enemy_input(0.0)
+			e_pending = true
+			pend_age = 0.0
 
 
 func on_swipe(d: Vector2) -> void:
@@ -502,8 +523,12 @@ func on_swipe(d: Vector2) -> void:
 			tap_attack(press_t, "throw")
 		else:
 			tap_attack(press_t)
-	elif state == S.E_TURN and absf(d.x) > absf(d.y):
-		enemy_input(signf(d.x))
+	elif e_pending and state == S.E_TURN:
+		e_pending = false
+		if absf(d.x) > absf(d.y):
+			enemy_input(signf(d.x))
+		else:
+			enemy_input(0.0)
 
 
 func speed() -> float:
@@ -699,7 +724,7 @@ func _draw() -> void:
 	elif state == S.E_TURN:
 		for st in strikes:
 			if not st.done:
-				notes.append([st.b, Color(1, 0.55, 0.2) if st.fake else Color(1, 0.25, 0.25), 2 if st.fake else (3 if st.kind == "unblock" else 1)])
+				notes.append([st.b, Color(1, 0.55, 0.2) if st.fake else Color(1, 0.25, 0.25), 2 if st.fake else (3 if st.kind == "unblock" else 1), st.dir])
 	if state in [S.P_GAP, S.P_RING, S.P_FLY, S.E_TURN]:
 		var pulse := pow(1.0 - fmod(h + 10.0, 1.0), 3)  # thumps on each beat
 		for sd in [-1.0, 1.0]:
@@ -720,6 +745,8 @@ func _draw() -> void:
 						draw_colored_polygon(PackedVector2Array([np + Vector2(0, -z), np + Vector2(z, 0), np + Vector2(0, z), np + Vector2(-z, 0)]), c)
 						if nt[2] == 3:
 							draw_polyline(PackedVector2Array([np + Vector2(0, -z - 6), np + Vector2(z + 6, 0), np + Vector2(0, z + 6), np + Vector2(-z - 6, 0), np + Vector2(0, -z - 6)]), Color(1, 1, 1), 3)
+						var ad: float = nt[3] * z * 0.6  # arrow = dodge direction
+						draw_colored_polygon(PackedVector2Array([np + Vector2(ad, 0), np + Vector2(-ad * 0.6, -z * 0.5), np + Vector2(-ad * 0.6, z * 0.5)]), Color(1, 1, 1))
 					2:
 						draw_polyline(PackedVector2Array([np + Vector2(0, -16), np + Vector2(16, 0), np + Vector2(0, 16), np + Vector2(-16, 0), np + Vector2(0, -16)]), c, 4)
 		# Closing ring for the very next note
@@ -730,8 +757,8 @@ func _draw() -> void:
 				var r := lerpf(R_TARGET, R_START, clampf(dd, 0.0, 1.0))
 				var w := 14.0 if nt[2] == 3 else 8.0
 				draw_arc(HIT, maxf(r, 8.0), 0, TAU, 64, Color(nt[1], 0.6 if nt[2] == 2 else 1.0), w)
-				if nt[2] == 3:
-					txt("<  SWIPE  >", HIT + Vector2(0, -R_TARGET - 40), 48, Color(1, 0.3, 0.3))
+				if nt[2] in [1, 3]:
+					txt("<<  SWIPE" if nt[3] < 0 else "SWIPE  >>", HIT + Vector2(nt[3] * 130, 12), 40, Color(1, 0.35, 0.35) if nt[2] == 3 else Color(1, 1, 1))
 	var lodge := ENEMY_POS + Vector2(45, -30)
 	if state == S.P_FLY:
 		var k := clampf(t / FLY_TIME, 0, 1)
@@ -773,9 +800,9 @@ func _draw() -> void:
 				hint = "Tap as the ring lands  /  swipe UP to throw"
 		S.E_TURN:
 			if ns != null and ns.kind == "unblock":
-				hint = "Unblockable: SWIPE sideways as the ring lands"
+				hint = "Unblockable: SWIPE the arrow's way (can't parry)"
 			else:
-				hint = "Tap as the red ring lands to dodge  (on the beat = PARRY)"
+				hint = "SWIPE the arrow's way to dodge  /  tap ON the beat to PARRY"
 	txt(hint, Vector2(360, 1040), 24, Color(0.7, 0.72, 0.8))
 
 	# Blade bar

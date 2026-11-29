@@ -8,9 +8,9 @@ Mobile 2D RPG built in Godot 4.4 (`game/`). Every push to `main` exports a web b
 - **Switch blades** by tapping the blade bar between hits (+20% on a switched hit).
 - **Break:** hits with a blade the enemy is weak to chip its shield (Perfect = 2). At 0 the enemy is stunned and takes x2 damage for two of your turns.
 - **Blade throw:** swipe UP on the ring instead of tapping. +30% damage, chips 1 shield, and the blade sticks in the enemy (unusable). Swipe on a later ring to rip it back out for another +30% pierce hit.
-- **Enemy turn:** strikes land on the beat. Tap as the red ring lands to dodge; tap right on the beat to **Parry** for counter damage. Tapping early locks you out of that strike.
+- **Enemy turn:** strikes land on the beat, each with an arrow. **Swipe the arrow's way** as the red ring lands to dodge (wrong way = hit). Or gamble: tap right on the beat to **Parry** for counter damage (an off-beat tap gets you hit). Acting early locks you out of that strike.
   - **Feint:** hollow note that pulls back before the beat; tapping it gets you "Fooled!" on the real strike right after.
-  - **Flurry:** 3 strikes on half-beats, dodge each.
-  - **Unblockable:** red aura, hits hard. Swipe sideways as it lands; taps do nothing.
+  - **Flurry:** 3 strikes on half-beats, zig-zagging directions.
+  - **Unblockable:** red aura, hits hard, can't be parried. Swipe the arrow's way.
 - **Combo:** each Perfect or Parry adds +1 (miss, early tap or getting hit resets). +5% damage and +3% battle speed per combo, up to x10.
 - **Juice:** hit-stop, flashes, sparks, procedural SFX, and a procedural soundtrack whose tempo follows your combo and shifts with the battle (tense pulse on wind-ups, lead arpeggio at x5+ or Break).

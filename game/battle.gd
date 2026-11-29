@@ -7,13 +7,11 @@ const W := 720.0
 const H := 1280.0
 
 # Player timing ring (seconds)
-const RING_TIME := 0.75
-const RING_TARGET := 0.55
-const PERFECT := 0.06
-const GOOD := 0.15
+# Rings land on the music's beats; windows are in beats, so they tighten as tempo rises.
+const PERFECT := 0.12
+const GOOD := 0.3
 const R_START := 300.0
 const R_TARGET := 120.0
-const HIT_GAP := 0.12
 
 # Enemy
 const P_MAX := 100
@@ -67,7 +65,8 @@ var fly_out := true
 var touch_start := Vector2.ZERO
 var swipe_done := true
 var pending := false        # ring tap waiting to see if it becomes a swipe
-var press_t := 0.0
+var press_t := 0.0          # beat position of the press
+var target := 0.0           # beat the current ring lands on
 var pend_age := 0.0
 var floats: Array = []
 var shake := 0.0
@@ -84,8 +83,8 @@ var players: Array = []
 const BPM := 112.0
 const CHORDS := [0, -4, 3, -2]  # Am F C G, semitones from A
 var mus := {}
-var step_t := 0.0
-var step := 0
+var mbeat := 0.0            # music clock, in beats
+var step := 0               # absolute 16th-note count
 var font: Font
 
 
@@ -129,7 +128,7 @@ func start_player_turn() -> void:
 	last_blade = -1
 	pending = false
 	state = S.P_GAP
-	t = -0.4  # short lead-in before the first ring
+	target = ceilf(mbeat) + 1.0  # first ring lands on the next full beat after a lead-in
 
 
 func end_player_turn() -> void:
@@ -212,16 +211,15 @@ func _process(delta: float) -> void:
 
 	match state:
 		S.P_GAP:
-			if t >= HIT_GAP:
+			if mbeat >= target - 1.0:  # ring takes one beat to close
 				state = S.P_RING
-				t = 0.0
 		S.P_RING:
 			if pending:
 				pend_age += delta
 				if pend_age > 0.4:
 					pending = false
 					tap_attack(press_t)
-			elif t > RING_TIME:
+			elif mbeat > target + GOOD:
 				add_float("Miss", ENEMY_POS + Vector2(0, -150), Color(0.7, 0.7, 0.7))
 				streak = 0
 				play("miss")
@@ -235,7 +233,6 @@ func _process(delta: float) -> void:
 					end_player_turn()
 				else:
 					state = S.P_GAP
-					t = 0.0
 		S.E_WINDUP:
 			if t >= windup:
 				if kind == "feint" and not feinted:
@@ -267,7 +264,7 @@ func _process(delta: float) -> void:
 
 func tap_attack(tt: float, act := "") -> void:
 	var throw := act != ""
-	var d := absf(tt - RING_TARGET)
+	var d := absf(tt - target)
 	var q := 0.0
 	var label := ""
 	if d <= PERFECT:
@@ -341,11 +338,12 @@ func tap_attack(tt: float, act := "") -> void:
 			thrown = -1
 		state = S.P_FLY
 		t = 0.0
+		target += 2.0  # skip a beat while the blade flies
 	elif hit >= 4:
 		end_player_turn()
 	else:
 		state = S.P_GAP
-		t = 0.0
+		target += 1.0
 
 
 func first_available() -> int:
@@ -454,7 +452,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		S.P_RING:
 			if not pending:
 				pending = true
-				press_t = t
+				press_t = mbeat
 				pend_age = 0.0
 		S.E_WINDUP, S.E_FEINT:
 			if kind != "unblock":
@@ -489,14 +487,13 @@ func speed() -> float:
 
 
 func music(delta: float) -> void:
-	if state in [S.INTRO, S.WIN, S.LOSE]:
-		return
-	step_t += delta * BPM / 15.0 * speed()
-	while step_t >= 1.0:
-		step_t -= 1.0
-		step = (step + 1) % 64
+	mbeat += delta * BPM / 60.0 * speed()
+	while step < int(mbeat * 4.0):
+		step += 1
+		if state in [S.INTRO, S.WIN, S.LOSE]:
+			continue
 		var s16 := step % 16
-		var root: int = CHORDS[step / 16]
+		var root: int = CHORDS[(step / 16) % 4]
 		var player_turn := state in [S.P_GAP, S.P_RING, S.P_FLY]
 		var hype := streak >= 5 or broken_turns > 0
 		var tense := state in [S.E_WINDUP, S.E_FEINT, S.E_STRIKE]
@@ -645,8 +642,9 @@ func _draw() -> void:
 
 	# Timing ring
 	if state == S.P_RING:
-		var r := lerpf(R_START, R_TARGET, t / RING_TARGET)
-		draw_arc(ENEMY_POS, R_TARGET, 0, TAU, 64, Color(1, 1, 1, 0.55), 4)
+		var r := lerpf(R_START, R_TARGET, mbeat - (target - 1.0))
+		var pulse := pow(1.0 - fmod(mbeat, 1.0), 3)  # thumps on each beat
+		draw_arc(ENEMY_POS, R_TARGET, 0, TAU, 64, Color(1, 1, 1, 0.45 + 0.4 * pulse), 4 + 5 * pulse)
 		draw_arc(ENEMY_POS, maxf(r, 8.0), 0, TAU, 64, BLADES[blade].col, 8)
 	if state == S.E_STRIKE and not early:
 		if kind == "unblock":

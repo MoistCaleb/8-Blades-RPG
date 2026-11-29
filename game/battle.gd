@@ -144,7 +144,7 @@ func _ready() -> void:
 		players.append(pl)
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = RATE
-	gen.buffer_length = 0.1
+	gen.buffer_length = 0.5
 	var mp := AudioStreamPlayer.new()
 	mp.stream = gen
 	add_child(mp)
@@ -788,7 +788,7 @@ func hb() -> float:
 
 func queued() -> float:
 	# Seconds of music written but not yet handed to the device.
-	if gen_pb == null or stall > 0.3:
+	if gen_pb == null or stall > 0.5:
 		return 0.0
 	var q := (gen_len - gen_pb.get_frames_available()) / RATE - AudioServer.get_time_since_last_mix()
 	return maxf(q, 0.0)
@@ -804,12 +804,12 @@ func music(delta: float) -> void:
 	# Fill the generator; notes start on exact samples and the beat clock
 	# advances with the audio actually produced, so it can't drift or wobble.
 	var n := gen_pb.get_frames_available() if gen_pb != null else 0
-	n -= gen_len - int(0.09 * RATE)  # keep ~90 ms queued: low delay, survives hitches
+	n -= gen_len - int(0.25 * RATE)  # keep ~250 ms queued so frame hitches never starve the audio (the clock accounts for it)
 	if n > 0:
 		stall = 0.0
 	else:
 		stall += delta
-		if stall > 0.3:  # no audio device pulling: keep time silently
+		if stall > 0.5:  # no audio device pulling: keep time silently
 			n = int(delta * RATE)
 			if n > 0:
 				mix(n, false)

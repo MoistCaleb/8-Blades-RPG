@@ -107,8 +107,12 @@ var players: Array = []
 const BPM := 112.0
 const CAL_N := 16
 const CHORDS := [0, -4, 3, -2]  # Am F C G, semitones from A
-var mus := {}
-var mbeat := 0.0            # music clock, in beats (when notes are triggered)
+const RATE := 22050.0       # music is mixed here, sample-accurately
+var gen_pb: AudioStreamGeneratorPlayback
+var gen_len := 0            # generator ring size in frames
+var voices := {}            # instrument -> [samples, pos, step, gain]
+var stall := 0.0            # seconds the audio device hasn't pulled (blocked/headless)
+var mbeat := 0.0            # music clock, in beats, at the mixer's write head
 var calib := 0.0            # extra audio delay in seconds, from the sync screen
 var cal_taps: Array = []
 var calibrated := false     # once synced, calib is the WHOLE audio delay
@@ -125,18 +129,22 @@ func _ready() -> void:
 		build_id = FileAccess.get_file_as_string("res://version.txt").strip_edges().left(7)
 	var cf := ConfigFile.new()
 	if cf.load("user://sync.cfg") == OK:
-		if cf.has_section_key("audio", "lat"):
-			calib = cf.get_value("audio", "lat")
+		if cf.has_section_key("audio", "lat2"):
+			calib = cf.get_value("audio", "lat2")
 			calibrated = true
 	for i in 6:
 		var pl := AudioStreamPlayer.new()
 		add_child(pl)
 		players.append(pl)
-	for k in ["kick", "snare", "hat", "bass", "lead"]:
-		var mp := AudioStreamPlayer.new()
-		mp.volume_db = -9.0 if k != "hat" else -15.0
-		add_child(mp)
-		mus[k] = mp
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = RATE
+	gen.buffer_length = 0.1
+	var mp := AudioStreamPlayer.new()
+	mp.stream = gen
+	add_child(mp)
+	mp.play()
+	gen_pb = mp.get_stream_playback()
+	gen_len = gen_pb.get_frames_available()
 
 
 func origin() -> Vector2:
@@ -740,7 +748,7 @@ func calib_tap() -> void:
 	calib = clampf(audio_lat() + med, -0.1, 0.6)
 	calibrated = true
 	var cf := ConfigFile.new()
-	cf.set_value("audio", "lat", calib)
+	cf.set_value("audio", "lat2", calib)
 	cf.save("user://sync.cfg")
 	add_float("Synced: %d ms" % int(calib * 1000), Vector2(360, 760), Color(0.6, 1, 0.7))
 	state = S.INTRO
@@ -754,45 +762,100 @@ func audio_lat() -> float:
 
 func hb() -> float:
 	# Beat position as the player HEARS it: trails mbeat by the audio output delay.
-	var lat := audio_lat()
+	var lat := audio_lat() + queued()
 	return mbeat - lat * BPM / 60.0 * speed()
 
 
+func queued() -> float:
+	# Seconds of music written but not yet handed to the device.
+	if gen_pb == null or stall > 0.3:
+		return 0.0
+	var q := (gen_len - gen_pb.get_frames_available()) / RATE - AudioServer.get_time_since_last_mix()
+	return maxf(q, 0.0)
+
+
 func music(delta: float) -> void:
-	mbeat += delta * BPM / 60.0 * speed()
-	while step < int(mbeat * 4.0):
-		step += 1
-		if state in [S.INTRO, S.WIN, S.LOSE]:
-			continue
-		var s16 := step % 16
-		if state == S.CALIB:
-			if s16 % 4 == 0:
-				note("kick")
-			continue
-		var root: int = CHORDS[(step / 16) % 4]
-		var player_turn := state in [S.P_GAP, S.P_RING, S.P_FLY]
-		var hype := streak >= 5 or broken_turns > 0
-		var tense := state == S.E_TURN
-		if s16 % 4 == 0 and (player_turn or s16 % 8 == 0 or tense):
+	# Fill the generator; notes start on exact samples and the beat clock
+	# advances with the audio actually produced, so it can't drift or wobble.
+	var n := gen_pb.get_frames_available() if gen_pb != null else 0
+	n -= gen_len - int(0.09 * RATE)  # keep ~90 ms queued: low delay, survives hitches
+	if n > 0:
+		stall = 0.0
+	else:
+		stall += delta
+		if stall > 0.3:  # no audio device pulling: keep time silently
+			n = int(delta * RATE)
+			if n > 0:
+				mix(n, false)
+		return
+	mix(n, true)
+
+
+func mix(n: int, out: bool) -> void:
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var o := 0
+	while o < n:
+		var bpf := BPM / 60.0 * speed() / RATE
+		var to_step := int(ceilf(((step + 1) / 4.0 - mbeat) / bpf))
+		var seg := clampi(to_step, 0, n - o)
+		for k in voices:
+			var v: Array = voices[k]
+			var d: PackedFloat32Array = v[0]
+			var pos: float = v[1]
+			var inc: float = v[2]
+			var g: float = v[3]
+			var last := d.size() - 1
+			for i in seg:
+				var j := int(pos)
+				if j >= last:
+					break
+				buf[o + i] += d[j] * g
+				pos += inc
+			v[1] = pos
+		o += seg
+		mbeat += seg * bpf
+		if to_step <= seg:
+			step += 1
+			seq()
+	if out:
+		var fr := PackedVector2Array()
+		fr.resize(n)
+		for i in n:
+			var x: float = buf[i]
+			fr[i] = Vector2(x, x)
+		gen_pb.push_buffer(fr)
+
+
+func seq() -> void:
+	if state in [S.INTRO, S.WIN, S.LOSE]:
+		return
+	var s16 := step % 16
+	if state == S.CALIB:
+		if s16 % 4 == 0:
 			note("kick")
-		if s16 % 8 == 4 and not tense:
-			note("snare")
-		if (s16 % 2 == 0 or hype) and not tense:
-			note("hat")
-		if tense:
-			if s16 % 2 == 0:
-				note("bass", root)  # pulsing pedal during wind-ups
-		elif s16 in [0, 3, 6, 10, 12]:
-			note("bass", root + (12 if s16 == 6 else 0))
-		if hype and player_turn:
-			note("lead", root + 12 + ([0, 3, 7, 12] if root == 0 else [0, 4, 7, 12])[s16 % 4])
+		return
+	var root: int = CHORDS[(step / 16) % 4]
+	var player_turn := state in [S.P_GAP, S.P_RING, S.P_FLY]
+	var hype := streak >= 5 or broken_turns > 0
+	var tense := state == S.E_TURN
+	if s16 % 4 == 0 and (player_turn or s16 % 8 == 0 or tense):
+		note("kick")
+	if s16 % 8 == 4 and not tense:
+		note("snare")
+	if (s16 % 2 == 0 or hype) and not tense:
+		note("hat")
+	if tense:
+		if s16 % 2 == 0:
+			note("bass", root)  # pulsing pedal during wind-ups
+	elif s16 in [0, 3, 6, 10, 12]:
+		note("bass", root + (12 if s16 == 6 else 0))
+	if hype and player_turn:
+		note("lead", root + 12 + ([0, 3, 7, 12] if root == 0 else [0, 4, 7, 12])[s16 % 4])
 
 
 func note(k: String, semi := 0) -> void:
-	var mp: AudioStreamPlayer = mus[k]
-	mp.stream = sfx["m_" + k]
-	mp.pitch_scale = pow(2.0, semi / 12.0)
-	mp.play()
+	voices[k] = [sfx["f_" + k], 0.0, pow(2.0, semi / 12.0), 0.18 if k == "hat" else 0.35]
 
 
 func burst(p: Vector2, c: Color, n: int) -> void:
@@ -821,6 +884,13 @@ func build_sfx() -> void:
 	sfx.m_hat = tone(0.04, func(x, k): return randf_range(-1, 1) * (1 - k) * 0.5)
 	sfx.m_bass = tone(0.2, func(x, k): return (fmod(x * 110.0, 1.0) * 2 - 1) * (1 - k * k) * 0.5)
 	sfx.m_lead = tone(0.1, func(x, k): return signf(sin(x * TAU * 440)) * (1 - k) * 0.25)
+	for k in ["kick", "snare", "hat", "bass", "lead"]:
+		var w: AudioStreamWAV = sfx["m_" + k]
+		var f := PackedFloat32Array()
+		f.resize(w.data.size() / 2)
+		for i in f.size():
+			f[i] = w.data.decode_s16(i * 2) / 32000.0
+		sfx["f_" + k] = f
 	sfx.miss = tone(0.12, func(x, k): return sin(x * TAU * lerpf(300, 200, k)) * (1 - k) * 0.35)
 
 

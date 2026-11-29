@@ -70,12 +70,13 @@ const COMBOS := {"light+wind": "Radiant Gale", "fire+wind": "Firestorm", "fire+l
 const PERKS := ["parry x2", "wide dodge", "parry burns"]
 const HEAT_MAX := 5
 
-const BLADES := [
+const DEMO_BLADES := [
 	{"name": "Excalibur", "el": "light", "col": Color(1.0, 0.85, 0.3), "dmg": 10},
 	{"name": "Kusanagi", "el": "wind", "col": Color(0.4, 0.9, 0.7), "dmg": 8},
 	{"name": "Shamshir", "el": "fire", "col": Color(1.0, 0.45, 0.2), "dmg": 9},
 ]
-const EL_COL := {"light": Color(1.0, 0.85, 0.3), "wind": Color(0.4, 0.9, 0.7), "fire": Color(1.0, 0.45, 0.2)}
+const CLARENT := {"name": "Clarent", "el": "steel", "col": Color(0.85, 0.88, 0.97), "dmg": 9}
+const EL_COL := {"steel": Color(0.85, 0.88, 0.97), "light": Color(1.0, 0.85, 0.3), "wind": Color(0.4, 0.9, 0.7), "fire": Color(1.0, 0.45, 0.2)}
 
 enum S { INTRO, P_GAP, P_RING, P_FLY, E_TURN, WIN, LOSE, CALIB }
 
@@ -87,6 +88,7 @@ var state := S.INTRO
 var t := 0.0
 var blade := 0
 var last_blade := -1
+var blades: Array = DEMO_BLADES
 var hit := 0
 var p_hp := P_MAX
 var e_max := E_MAX
@@ -217,6 +219,9 @@ func _ready() -> void:
 			calibrated = true
 		tut_done = cf.get_value("game", "tut", false)
 	from_world = Game.foe != -2
+	if from_world and not Game.flags.has("excalibur"):
+		blades = [CLARENT]  # chapter 1 and before: Arthur only has Clarent
+		weak = [CLARENT.el]
 	if Game.foe == -3:   # opened from world settings: go straight to the sync screen
 		state = S.CALIB
 	for i in 6:
@@ -253,6 +258,8 @@ func tut_count(k: String) -> void:
 	if tut_n >= TUT[tut][1]:
 		tut += 1
 		tut_n = 0
+		if tut < TUT.size() and TUT[tut][0] == "switch" and blades.size() == 1:
+			tut += 1  # nothing to switch to with Clarent alone
 		add_float("Nice!", Vector2(360, 300), Color(0.6, 1, 0.7))
 		if tut >= TUT.size():
 			tut_done = true
@@ -310,6 +317,9 @@ func start_fight() -> void:
 
 
 func new_weak() -> void:
+	if blades.size() == 1:
+		weak = [blades[0].el]
+		return
 	var opts := ["light", "wind", "fire"]
 	opts.erase(weak[0])
 	weak = [opts.pick_random()]
@@ -529,14 +539,14 @@ func tap_attack(tt: float, act := "") -> void:
 
 	if act == "recall":
 		blade = thrown
-	var b: Dictionary = BLADES[blade]
+	var b: Dictionary = blades[blade]
 	var mult := q
 	if hit == 3:
 		mult *= 1.5  # heavy last hit
 	var combo_chip := 0
 	if last_blade != -1 and last_blade != blade:
 		mult *= 1.3
-		var pair: Array = [BLADES[last_blade].el, b.el]
+		var pair: Array = [blades[last_blade].el, b.el]
 		pair.sort()
 		var cname: String = COMBOS[pair[0] + "+" + pair[1]]
 		tut_count("switch")
@@ -550,7 +560,7 @@ func tap_attack(tt: float, act := "") -> void:
 				streak += 2
 	if b.el in weak:
 		mult *= 2.0
-	if heat[blade] >= HEAT_MAX:
+	if heat[blade] >= HEAT_MAX and blades.size() > 1:
 		mult *= 0.5
 		add_float("Dull blade", ARTHUR_POS + Vector2(0, -170), Color(0.7, 0.7, 0.7))
 	if throw:
@@ -617,7 +627,7 @@ func tap_attack(tt: float, act := "") -> void:
 
 
 func first_available() -> int:
-	for i in BLADES.size():
+	for i in blades.size():
 		if i != thrown:
 			return i
 	return 0
@@ -876,7 +886,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if state != S.P_FLY:
-		for i in BLADES.size():
+		for i in blades.size():
 			if blade_rect(i).has_point(p):
 				if i != thrown:
 					blade = i
@@ -904,7 +914,7 @@ func on_swipe(d: Vector2) -> void:
 		pending = false
 		if thrown != -1:
 			tap_attack(press_t, "recall")  # any swipe pulls the blade back
-		elif d.y < 0 and absf(d.y) > absf(d.x):
+		elif d.y < 0 and absf(d.y) > absf(d.x) and blades.size() > 1:
 			tap_attack(press_t, "throw")
 		else:
 			tap_attack(press_t)
@@ -1259,7 +1269,7 @@ func _draw() -> void:
 	var notes: Array = []  # [beat, color, shape]  shape 0 = yours, 1 = enemy, 2 = feint, 3 = unblockable
 	if state in [S.P_GAP, S.P_RING, S.P_FLY]:
 		for i in 4 - hit:
-			notes.append([target + i, BLADES[blade].col, 0, 0.0, "", 0.0])
+			notes.append([target + i, blades[blade].col, 0, 0.0, "", 0.0])
 	elif state == S.E_TURN:
 		for st in strikes:
 			if not st.done:
@@ -1336,11 +1346,11 @@ func _draw() -> void:
 		for j in 4:  # trail
 			var tk := clampf(k - j * 0.08, 0, 1)
 			var tp := a.lerp(lodge, tk) if fly_out else lodge.lerp(a, tk)
-			draw_circle(tp, 18 - j * 4, Color(BLADES[fb].col, 0.5 - j * 0.12))
-		sword(bp, t * 40.0, BLADES[fb].col, 1.3)
+			draw_circle(tp, 18 - j * 4, Color(blades[fb].col, 0.5 - j * 0.12))
+		sword(bp, t * 40.0, blades[fb].col, 1.3)
 	elif thrown != -1:
-		draw_circle(lodge, 34 + sin(t * 8.0) * 4.0, Color(BLADES[thrown].col, 0.35))
-		sword(lodge, -2.2, BLADES[thrown].col, 1.3)
+		draw_circle(lodge, 34 + sin(t * 8.0) * 4.0, Color(blades[thrown].col, 0.35))
+		sword(lodge, -2.2, blades[thrown].col, 1.3)
 
 	# Enemy slash sweeping in from the attack side
 	if lunge > 0.0 and not lunge_fake:
@@ -1356,7 +1366,7 @@ func _draw() -> void:
 	var ap := ARTHUR_POS
 	if dodged_flash > 0.0:
 		ap.x -= dodge_dir * 80.0 * (dodged_flash / 0.3)
-	var bc: Color = BLADES[blade].col
+	var bc: Color = blades[blade].col
 	draw_rect(Rect2(ap + Vector2(-32, -40), Vector2(64, 90)), Color(0.25, 0.4, 0.8))
 	draw_circle(ap + Vector2(0, -66), 28, Color(0.95, 0.8, 0.65))
 	draw_line(ap + Vector2(34, 0), ap + Vector2(80, -90), bc, 8)
@@ -1388,8 +1398,8 @@ func _draw() -> void:
 	txt(hint, Vector2(360, 1040), 24, Color(0.7, 0.72, 0.8))
 
 	# Blade bar
-	for i in BLADES.size():
-		var b: Dictionary = BLADES[i]
+	for i in blades.size():
+		var b: Dictionary = blades[i]
 		var r := blade_rect(i)
 		draw_rect(r, Color(0.16, 0.17, 0.22))
 		if i == thrown:

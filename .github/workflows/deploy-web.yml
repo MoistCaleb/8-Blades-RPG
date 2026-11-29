@@ -30,6 +30,8 @@ jobs:
           echo "$GITHUB_SHA" > game/version.txt
           godot --headless --path game --import || true
           godot --headless --path game --export-release "Web" ../build/web/index.html
+          # Kill switch for the old PWA service worker that kept serving stale builds.
+          printf '%s\n' "self.addEventListener('install',function(){self.skipWaiting();});" "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}).then(function(){return self.registration.unregister();}).then(function(){return self.clients.matchAll({type:'window'});}).then(function(cs){cs.forEach(function(c){c.navigate(c.url);});}));});" > build/web/index.service.worker.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

@@ -121,11 +121,6 @@ func _ready() -> void:
 	font = ThemeDB.fallback_font
 	randomize()
 	build_sfx()
-	if OS.has_feature("web"):
-		# The PWA service worker caches the old build; apply new deploys right away.
-		JavaScriptBridge.pwa_update_available.connect(func(): JavaScriptBridge.pwa_update())
-		if JavaScriptBridge.pwa_needs_update():
-			JavaScriptBridge.pwa_update()
 	if FileAccess.file_exists("res://version.txt"):
 		build_id = FileAccess.get_file_as_string("res://version.txt").strip_edges().left(7)
 	var cf := ConfigFile.new()

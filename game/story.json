@@ -1,69 +1,253 @@
 {
-  "_help": "Placeholder story. map: # wall, T tree, H house, ~ water, . grass, , path, P player start. Scene steps: say/face/text, walk/path (U D L R), turn/dir ('player' = face the player), emote/icon, wait, set, unset, goto, battle ('training' or enemy number) + flag, if ('flag' or '!flag') on any step.",
-  "player": {"name": "Arthur", "col": "#3a5fb0"},
-  "map": [
-    "###########",
-    "#..~~~~~..#",
-    "#..~~~~~..#",
-    "#.........#",
-    "#....,....#",
-    "#.T..,..T.#",
-    "#....,....#",
-    "#HH..,....#",
-    "#HH..,....#",
-    "#,,,,,,,,,#",
-    "#....,....#",
-    "#.T..,..T.#",
-    "#....,....#",
-    "#....,....#",
-    "#....,....#",
-    "#....P....#",
-    "###########"
-  ],
-  "npcs": {
-    "elder": {"name": "Elder Maren", "col": "#8a6a3a", "at": [3, 9], "dir": "down", "talk": "elder"},
-    "shuck": {"name": "Black Shuck", "col": "#22222c", "at": [5, 1], "dir": "down", "show": "shuck_here", "talk": "shuck_idle"}
+  "_help": "maps: tiles (# wall, T tree, H house, G stilt house, ~ water, w rice paddy, = terrace wall, S stairs, X temple stone, B banyan, F fence, C crops, O rock, L log, K stump, R reeds, . grass, , path, P start), player (char id), npcs, triggers, tint, rain, bg, restart (scene replayed when the app reopens on this map). Steps: say/face/text(/name), walk/path(/spd), approach/to, back/from, turn/dir, emote/icon, wait, set, unset, goto, battle+flag, map(/at/dir), fade in|out(/t), caption(/big/t), flash(/col), place(near+off or at), hide, cam, hint. 'if' on any step.",
+  "start_map": "java",
+  "start_scene": "opening",
+  "chars": {
+    "arthur": {"name": "Arthur", "col": "#3a5fb0"},
+    "woman": {"name": "Woman", "col": "#6a4e6e"},
+    "forsaken": {"name": "???", "col": "#1c1c26", "glow": "#9ff0ff"},
+    "merlin": {"name": "Merlin", "col": "#4a5aa0"},
+    "wanderer": {"name": "???", "col": "#6b5a44"},
+    "basket": {"name": "", "col": "#9a7a4a", "kind": "prop"}
   },
-  "triggers": [
-    {"y": 5, "scene": "shuck", "if": "!beat_shuck"}
-  ],
+  "maps": {
+    "java": {
+      "player": "woman", "bg": "#0b1014", "tint": "#0a103090", "rain": true, "restart": "java_in",
+      "tiles": [
+        "XXXXSSSXXXX",
+        "XXXXSSSXXXX",
+        "#B..,,,..B#",
+        "#...,,,...#",
+        "wwww,,,wwww",
+        "wwww,wwwwww",
+        "wwww,,,,www",
+        "wwwwwww,www",
+        "=======S===",
+        "wwwwwww,www",
+        "www,,,,,www",
+        "www,wwwwwww",
+        "www,,,,wwww",
+        "wwwwww,wwww",
+        "======S====",
+        "wwwwww,wwww",
+        "ww,,,,,wwww",
+        "ww,wwwwwwww",
+        "T.,,,,,,..T",
+        "GG.....GG.T",
+        "GG.....GG.T",
+        "T......P..T",
+        "###########"
+      ],
+      "npcs": {"forsaken": {"at": [5, 1], "hidden": true}},
+      "triggers": [
+        {"y": 12, "scene": "chase_mid", "if": "!chase_mid"},
+        {"y": 3, "scene": "attack"}
+      ]
+    },
+    "river": {
+      "player": "merlin", "bg": "#24402a", "restart": "river",
+      "tiles": [
+        "TT.T...T.TT",
+        "T.........T",
+        "...........",
+        "~~~~~~~~~~~",
+        "~~RR~~~~R~~",
+        "~~~~~~~~~~~",
+        "...........",
+        "T....P....T",
+        "TT.T...T.TT"
+      ],
+      "npcs": {"basket": {"at": [3, 4]}}
+    },
+    "homestead": {
+      "player": "arthur", "restart": "homestead",
+      "tiles": [
+        "TTTTT,TTTTT",
+        "TT...P...TT",
+        "FFFFF,FFFFF",
+        "F.........F",
+        "F.........F",
+        "FFFFF,FFFFF",
+        "...........",
+        ".HHH...CCC.",
+        ".HHH...CCC.",
+        ".,.........",
+        "...........",
+        "TTTTTTTTTTT"
+      ],
+      "npcs": {"merlin": {"at": [2, 9], "dir": "down"}},
+      "triggers": [{"y": 0, "scene": "to_forest"}]
+    },
+    "forest": {
+      "player": "arthur", "bg": "#14261a", "tint": "#ffaa3318",
+      "tiles": [
+        "TTTTTTTTTTT",
+        "TT.......TT",
+        "T~~~......T",
+        "T~~~......T",
+        "T.........T",
+        "TT.......TT",
+        "TTTT...TTTT",
+        "TTTTT,TTTTT",
+        "TTTT.,.TTTT",
+        "TTT..O..TTT",
+        "TTT.O.O.TTT",
+        "TTT..O..TTT",
+        "TTTT.,.TTTT",
+        "TTTTT,TTTTT",
+        "TTTT.,..TTT",
+        "TTTT.,.KTTT",
+        "TTTLLL.LTTT",
+        "TTTT.,..TTT",
+        "TTTT.,.TTTT",
+        "TTTTT,TTTTT",
+        "TTTTT,TTTTT",
+        "TTTTTPTTTTT",
+        "TTTTTTTTTTT"
+      ],
+      "npcs": {"wanderer": {"at": [3, 4], "dir": "up", "show": "!met_wanderer"}},
+      "triggers": [
+        {"y": 15, "scene": "practice", "if": "!trained"},
+        {"y": 6, "scene": "clearing", "if": "!met_wanderer"}
+      ]
+    }
+  },
   "scenes": {
-    "intro": [
-      {"say": "", "text": "The bells of the village went silent the night the dog came."},
-      {"emote": "player", "icon": "?"},
-      {"say": "player", "face": "neutral", "text": "Too quiet... I should find Elder Maren."},
-      {"set": "intro"}
+    "opening": [
+      {"fade": "out", "t": 0},
+      {"say": "", "text": "Heavy breathing. A newborn's thin cry. Rain on leaves."},
+      {"say": "voice", "name": "???", "text": "Listen to me. Take him and run. Away from the temple. Don't stop, don't look back, don't —"},
+      {"goto": "java_in"}
     ],
-    "elder": [
-      {"goto": "elder_after", "if": "trained"},
-      {"turn": "elder", "dir": "player"},
-      {"say": "elder", "face": "happy", "text": "Arthur! Good. You still remember how to hold a blade?"},
-      {"say": "player", "face": "neutral", "text": "It's been a while."},
-      {"say": "elder", "face": "angry", "text": "Then show me. Strike with the beat, not against it."},
-      {"battle": "training", "flag": "trained"},
-      {"say": "elder", "face": "happy", "text": "Not bad. The beast waits by the lake to the north."},
-      {"say": "player", "face": "angry", "text": "Then that's where I'm going."}
-    ],
-    "elder_after": [
-      {"turn": "elder", "dir": "player"},
-      {"say": "elder", "face": "sad", "text": "Be careful near the lake, Arthur.", "if": "!beat_shuck"},
-      {"say": "elder", "face": "happy", "text": "The bells are ringing again. Thank you.", "if": "beat_shuck"}
-    ],
-    "shuck": [
-      {"set": "shuck_here"},
+    "java_in": [
+      {"caption": "Java. Night.", "t": 1.8},
+      {"fade": "in", "t": 1.2},
       {"emote": "player", "icon": "!"},
-      {"walk": "shuck", "path": "DDD"},
-      {"say": "shuck", "face": "angry", "text": "Little knight. You smell of iron and fear."},
-      {"say": "player", "face": "shock", "text": "It... talks?"},
-      {"say": "shuck", "face": "happy", "text": "It hunts."},
-      {"battle": 0, "flag": "beat_shuck"},
-      {"say": "shuck", "face": "sad", "text": "This... is not over."},
-      {"walk": "shuck", "path": "UUU"},
-      {"unset": "shuck_here"},
-      {"say": "player", "face": "happy", "text": "The bells... I can hear them again."}
+      {"say": "", "text": "A hooded woman clutching a bundle. She's already gone, running toward the temple on the hill."},
+      {"hint": "Use the d-pad to move. Hold B to run."}
     ],
-    "shuck_idle": [
-      {"say": "shuck", "face": "angry", "text": "Grrr..."}
+    "chase_mid": [
+      {"set": "chase_mid"},
+      {"say": "player", "text": "Your uncle worries too much."},
+      {"say": "player", "text": "He just needs to see you. One look at you and he'll come back to himself. He will."}
+    ],
+    "attack": [
+      {"walk": "player", "path": "U"},
+      {"say": "", "text": "The foot of the temple stairs, under a huge banyan tree. Silence. The rain seems to hang in the air."},
+      {"flash": 0.5, "col": "#bfe9ff"},
+      {"place": "forsaken", "near": "player", "off": [0, -1], "dir": "down"},
+      {"emote": "player", "icon": "!"},
+      {"say": "", "text": "The air tears open. A man steps through, eyes burning with a cold, steady light."},
+      {"say": "", "text": "She doesn't run. She folds back the blanket."},
+      {"say": "player", "text": "Look at him. That's your —"},
+      {"say": "", "text": "He takes the baby out of her arms in one motion."},
+      {"flash": 0.6},
+      {"hide": "player"},
+      {"wait": 1.2},
+      {"say": "", "text": "He looks down at his son. The baby grabs his finger. Nothing in his face changes."},
+      {"say": "", "text": "Runes begin to circle his free palm."},
+      {"flash": 0.4, "col": "#9ff0ff"},
+      {"fade": "out", "t": 0.3},
+      {"caption": "A stone platform in a black void.\nA ring of empty thrones.", "t": 2.5},
+      {"flash": 1.0},
+      {"map": "river"},
+      {"goto": "river"}
+    ],
+    "river": [
+      {"caption": "Britannia", "t": 1.5},
+      {"fade": "in", "t": 1.0},
+      {"say": "", "text": "A younger Merlin, sleeves rolled up, wades through the reeds toward a basket caught in the current."},
+      {"walk": "player", "path": "UULL"},
+      {"turn": "player", "dir": "up"},
+      {"say": "player", "face": "happy", "text": "Well. You're not a fish."},
+      {"say": "", "text": "The baby is wrapped in fine cloth, far too fine for a river. Stitched in the corner is a crest."},
+      {"turn": "player", "dir": "right"},
+      {"say": "", "text": "Far upriver, a thin column of smoke rises over the hills."},
+      {"wait": 0.8},
+      {"turn": "player", "dir": "up"},
+      {"say": "", "text": "He goes very still. Then, gently, he folds the corner of the cloth over the crest."},
+      {"say": "player", "face": "sad", "text": "Oh, little one. They didn't make it, did they?"},
+      {"hide": "basket"},
+      {"say": "player", "face": "sad", "text": "Nobody's going to find you. I promise."},
+      {"fade": "out", "t": 1.2},
+      {"caption": "8 BLADES", "big": true, "t": 3.0},
+      {"map": "homestead"},
+      {"goto": "homestead"}
+    ],
+    "homestead": [
+      {"caption": "Ten years later", "t": 2.0},
+      {"fade": "in", "t": 1.0},
+      {"say": "merlin", "face": "happy", "text": "— which is why you never, ever lick a rune stone."},
+      {"say": "merlin", "text": "You don't mind me saying that, do you? No, of course not. Arthur, are you —"},
+      {"turn": "merlin", "dir": "right"},
+      {"emote": "merlin", "icon": "?"},
+      {"say": "", "text": "The porch beside him is empty. A wooden practice sword is gone from the rail."},
+      {"wait": 0.5},
+      {"turn": "player", "dir": "down"},
+      {"wait": 0.6},
+      {"turn": "player", "dir": "up"},
+      {"hint": "Slip into the forest. Hold B to run."}
+    ],
+    "to_forest": [
+      {"fade": "out", "t": 0.5},
+      {"map": "forest"},
+      {"fade": "in", "t": 0.5}
+    ],
+    "practice": [
+      {"emote": "player", "icon": "!"},
+      {"say": "player", "face": "happy", "text": "A perfect stump. Merlin never lets me practise on anything real."},
+      {"battle": "training", "flag": "trained"},
+      {"say": "player", "face": "happy", "text": "Hah! Take that, stump."},
+      {"hint": "Follow the trail."}
+    ],
+    "clearing": [
+      {"walk": "player", "path": "U"},
+      {"say": "", "text": "A ring of old trees, low gold light. Too quiet. No birds."},
+      {"say": "", "text": "Arthur swings the wooden sword at a fern, pleased with himself. Then he freezes."},
+      {"emote": "player", "icon": "!"},
+      {"say": "", "text": "Something is crouched at the far side of the clearing, drinking from the stream on all fours."},
+      {"turn": "wanderer", "dir": "player"},
+      {"emote": "wanderer", "icon": "?"},
+      {"say": "", "text": "It lifts its head. A man: gaunt, scarred, in rags. He scents the air, wary, like an animal."},
+      {"say": "", "text": "Arthur doesn't run. He takes a step closer."},
+      {"walk": "player", "path": "U"},
+      {"emote": "wanderer", "icon": "!"},
+      {"say": "", "text": "A twig snaps. The man drops lower, then comes forward on all fours. Stopping. Circling. Closer."},
+      {"approach": "wanderer", "to": "player", "spd": 0.4},
+      {"say": "player", "face": "angry", "text": "This is my forest. Merlin says so."},
+      {"say": "", "text": "The man tilts his head at the voice. His lips move, like he's trying to remember how words work. Nothing comes."},
+      {"say": "", "text": "He reaches out one open, scarred hand toward the boy's face."},
+      {"say": "", "text": "Arthur's breath catches. Then, curious more than afraid, he reaches up and touches it."},
+      {"flash": 0.25},
+      {"fade": "out", "t": 0.15},
+      {"caption": "fire on a hillside temple", "t": 0.7},
+      {"caption": "a great scale, tipping", "t": 0.7},
+      {"caption": "a black void. a ring of thrones.", "t": 0.7},
+      {"caption": "an armoured hand", "t": 0.7},
+      {"fade": "in", "t": 0.15},
+      {"back": "wanderer", "from": "player", "spd": 3},
+      {"back": "player", "from": "wanderer", "spd": 2},
+      {"say": "", "text": "The man is thrown backward with a scream, clutching his skull."},
+      {"say": "", "text": "Through his fingers, he stares at the boy. For the first time, he knows him."},
+      {"say": "wanderer", "face": "shock", "text": "You."},
+      {"say": "wanderer", "face": "sad", "text": "Here... before. I've been... here before."},
+      {"say": "", "text": "Something small falls from his rags and rolls to Arthur's feet. Arthur snatches it up."},
+      {"fade": "out", "t": 0.15},
+      {"caption": "Snow. The man alone, tearing at raw meat.\nHowling at nothing.\nSleeping curled in a hollow, like a wolf.", "t": 3.0},
+      {"fade": "in", "t": 0.15},
+      {"say": "", "text": "The man is rising, eyes fixed on the boy. The gentleness is gone from them."},
+      {"emote": "player", "icon": "!"},
+      {"say": "", "text": "Arthur runs, the thing clenched in his fist."},
+      {"fade": "out", "t": 0.4},
+      {"hide": "player"},
+      {"cam": "wanderer"},
+      {"fade": "in", "t": 0.8},
+      {"say": "", "text": "Alone in the clearing, the man watches the trees where the boy disappeared. Slowly, he closes his hand into a fist."},
+      {"fade": "out", "t": 1.2},
+      {"set": "met_wanderer"},
+      {"caption": "End of the prologue.\nMore soon.", "t": 3.0},
+      {"map": "forest", "at": [5, 12], "dir": "down"},
+      {"fade": "in", "t": 0.8}
     ]
   }
 }

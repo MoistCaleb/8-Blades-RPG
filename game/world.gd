@@ -8,9 +8,10 @@ const MAP_Y := 60.0
 const DIRS := {"down": Vector2i(0, 1), "up": Vector2i(0, -1), "left": Vector2i(-1, 0), "right": Vector2i(1, 0)}
 const LET := {"U": "up", "D": "down", "L": "left", "R": "right"}
 const ROW := {"down": 0, "left": 1, "right": 2, "up": 3}
-const SOLID := "#TH~"
+const SOLID := "#TH~wGXBFOLK=CR"
 
 var data := {}
+var mdata := {}           # current map entry from story.json maps
 var map: Array = []
 var actors := {}
 var dlg: Dialogue
@@ -38,27 +39,37 @@ var wait_t := 0.0
 var wait_for := ""
 var emotes := {}   # id -> [icon, time left]
 var tex_cache := {}
+var cam_y := 0.0
+var cam_id := "player"
+var fade := 0.0           # black overlay alpha
+var fade_to := 0.0
+var fade_spd := 1.0
+var caption := ""
+var caption_big := false
+var flash := 0.0
+var flash_col := Color.WHITE
+var hint := ""
+var hint_t := 0.0
 
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
 	Game.load_save()
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://story.json"))
-	map = data.map
-	var start := Vector2i(1, 1)
-	for y in map.size():
-		var x: int = map[y].find("P")
-		if x >= 0:
-			start = Vector2i(x, y)
-	add_actor("player", data.player, start, "up")
-	for id in data.npcs:
-		var n: Dictionary = data.npcs[id]
-		add_actor(id, n, Vector2i(n.at[0], n.at[1]), n.get("dir", "down"))
+	var started: bool = Game.flags.get("started", false)
+	load_map(Game.map if started and data.maps.has(Game.map) else data.start_map)
+	var cold := Game.npc_pos.is_empty()
 	for id in Game.npc_pos:
 		if actors.has(id):
 			actors[id].tile = Game.npc_pos[id][0]
 			actors[id].from = actors[id].tile
 			actors[id].dir = Game.npc_pos[id][1]
+			actors[id].hidden = Game.npc_pos[id][2]
+	Game.npc_pos = {}
+	snap_cam()
+	if not started:
+		fade = 1.0
+		fade_to = 1.0
 	dlg = Dialogue.new()
 	add_child(dlg)
 	dlg.done.connect(next_step)
@@ -76,14 +87,45 @@ func _ready() -> void:
 		var r: Dictionary = Game.resume
 		Game.resume = {}
 		run_scene(r.scene, r.i + 1)
-	elif not Game.flags.get("intro", false):
-		run_scene("intro")
+	elif not started:
+		begin()
+	elif cold and mdata.has("restart"):
+		run_scene(mdata.restart)   # app reopened: replay this map's entry scene
 
 
-func add_actor(id: String, d: Dictionary, tile: Vector2i, dir: String) -> void:
-	actors[id] = {"id": id, "name": d.get("name", id), "col": Color(d.get("col", "#888888")),
-		"tile": tile, "from": tile, "mv": 1.0, "dir": dir, "path": [], "show": d.get("show", ""),
-		"talk": d.get("talk", ""), "steps": 0}
+func begin() -> void:
+	Game.flags["started"] = true
+	run_scene(data.start_scene)
+
+
+func load_map(id: String, at = null, dir := "") -> void:
+	# Replace the map and its actors. The controlled character comes from the map's "player".
+	mdata = data.maps[id]
+	Game.map = id
+	map = mdata.tiles
+	actors = {}
+	var start := Vector2i(1, 1)
+	for y in map.size():
+		var x: int = map[y].find("P")
+		if x >= 0:
+			start = Vector2i(x, y)
+	if at != null:
+		start = Vector2i(at[0], at[1])
+	add_actor("player", mdata.get("player", "arthur"), {}, start, dir if dir != "" else mdata.get("dir", "up"))
+	for id_ in mdata.get("npcs", {}):
+		var n: Dictionary = mdata.npcs[id_]
+		add_actor(id_, n.get("char", id_), n, Vector2i(n.at[0], n.at[1]), n.get("dir", "down"))
+	emotes = {}
+	cam_id = "player"
+	snap_cam()
+
+
+func add_actor(id: String, cid: String, n: Dictionary, tile: Vector2i, dir: String) -> void:
+	var d: Dictionary = data.chars.get(cid, {})
+	actors[id] = {"id": id, "cid": cid, "name": d.get("name", cid), "col": Color(d.get("col", "#888888")),
+		"glow": d.get("glow", ""), "kind": d.get("kind", ""),
+		"tile": tile, "from": tile, "mv": 1.0, "dir": dir, "path": [], "show": n.get("show", ""),
+		"talk": n.get("talk", ""), "steps": 0, "spd": 1.0, "hidden": n.get("hidden", false)}
 
 
 func cond(c: String) -> bool:
@@ -95,7 +137,7 @@ func cond(c: String) -> bool:
 
 
 func visible_actor(a: Dictionary) -> bool:
-	return cond(a.show)
+	return not a.hidden and cond(a.show)
 
 
 func solid(t: Vector2i, ignore := "") -> bool:
@@ -139,8 +181,10 @@ func next_step() -> void:
 		return
 	step += 1
 	var steps: Array = data.scenes[scene_id]
+	caption = ""
 	if step >= steps.size():
 		scene_id = ""
+		cam_id = "player"
 		Game.save()
 		return
 	var c: Dictionary = steps[step]
@@ -150,11 +194,13 @@ func next_step() -> void:
 	if c.has("say"):
 		var id: String = c.say
 		var a = actors.get(id)
-		dlg.show_line(a.name if a else "", id, c.get("face", "neutral"), c.text, a.col if a else Color.GRAY)
+		dlg.show_line(c.get("name", a.name if a else ""), a.cid if a else "", c.get("face", "neutral"), c.text,
+			a.col if a else Color(c.get("col", "#666666")))
 	elif c.has("walk"):
 		var a: Dictionary = actors[c.walk]
 		for ch in String(c.path):
 			a.path.append(LET[ch])
+		a.spd = float(c.get("spd", 1.0))
 		wait_for = c.walk
 	elif c.has("turn"):
 		var a: Dictionary = actors[c.turn]
@@ -175,6 +221,67 @@ func next_step() -> void:
 		run_scene(c.goto)
 	elif c.has("battle"):
 		start_battle(c)
+	elif c.has("map"):
+		load_map(c.map, c.get("at"), c.get("dir", ""))
+		next_step()
+	elif c.has("fade"):
+		fade_to = 1.0 if c.fade == "out" else 0.0
+		var t := float(c.get("t", 0.8))
+		if t <= 0.0:
+			fade = fade_to
+			next_step()
+		else:
+			fade_spd = 1.0 / t
+			wait_t = t
+	elif c.has("caption"):
+		caption = c.caption
+		caption_big = c.get("big", false)
+		wait_t = float(c.get("t", 2.0))
+	elif c.has("flash"):
+		flash = 1.0
+		flash_col = Color(c.get("col", "#ffffff"))
+		wait_t = float(c.flash)
+	elif c.has("place"):
+		var a: Dictionary = actors[c.place]
+		var t: Vector2i = actors[c.near].tile + Vector2i(c.off[0], c.off[1]) if c.has("near") else Vector2i(c.at[0], c.at[1])
+		a.tile = t
+		a.from = t
+		a.mv = 1.0
+		a.hidden = false
+		if c.has("dir"):
+			a.dir = face_toward(a, actors.player) if c.dir == "player" else c.dir
+		next_step()
+	elif c.has("hide"):
+		actors[c.hide].hidden = true
+		next_step()
+	elif c.has("approach"):
+		# Walk toward another actor until next to it.
+		var a: Dictionary = actors[c.approach]
+		var t: Vector2i = actors[c.to].tile
+		var at: Vector2i = a.tile
+		while absi(t.x - at.x) + absi(t.y - at.y) > 1:
+			var d := Vector2i(signi(t.x - at.x), 0) if at.x != t.x and (absi(t.x - at.x) >= absi(t.y - at.y) or at.y == t.y) else Vector2i(0, signi(t.y - at.y))
+			at += d
+			a.path.append(DIRS.find_key(d))
+		a.spd = float(c.get("spd", 1.0))
+		wait_for = c.approach
+	elif c.has("back"):
+		# Step one tile away from another actor (if free), still facing it.
+		var a: Dictionary = actors[c.back]
+		var dir := face_toward(a, actors[c.from])
+		var away: String = {"up": "down", "down": "up", "left": "right", "right": "left"}[dir]
+		if not solid(a.tile + DIRS[away], a.id):
+			try_move(a, away, true)
+		a.dir = dir
+		a.spd = float(c.get("spd", 1.0))
+		wait_t = STEP_T / a.spd + 0.05
+	elif c.has("cam"):
+		cam_id = c.cam
+		next_step()
+	elif c.has("hint"):
+		hint = c.hint
+		hint_t = 7.0
+		next_step()
 	else:
 		next_step()
 
@@ -197,7 +304,7 @@ func start_battle(c: Dictionary) -> void:
 func leave() -> void:
 	Game.npc_pos = {}
 	for id in actors:
-		Game.npc_pos[id] = [actors[id].tile, actors[id].dir]
+		Game.npc_pos[id] = [actors[id].tile, actors[id].dir, actors[id].hidden]
 	Game.save()
 	get_tree().change_scene_to_file("res://main.tscn")
 
@@ -213,8 +320,8 @@ func menu_tap(p: Vector2) -> void:
 	elif BTN_B.has_point(p):
 		var was := menu
 		menu = ""
-		if was == "first" and not Game.flags.get("intro", false):
-			run_scene("intro")
+		if was == "first" and not Game.flags.get("started", false):
+			begin()
 	queue_redraw()
 
 
@@ -225,11 +332,14 @@ func _process(delta: float) -> void:
 	for id in actors:
 		var a: Dictionary = actors[id]
 		if a.mv < 1.0:
-			a.mv = minf(a.mv + delta / (STEP_T * (0.5 if id == "player" and running else 1.0)), 1.0)
+			var sp: float = a.spd * (2.0 if id == "player" and running and scene_id == "" else 1.0)
+			a.mv = minf(a.mv + delta * sp / STEP_T, 1.0)
 			if a.mv >= 1.0 and id == "player" and not busy():
 				check_triggers()
 		if a.mv >= 1.0 and not a.path.is_empty():
 			try_move(a, a.path.pop_front(), true)
+		elif a.mv >= 1.0 and wait_for != id:
+			a.spd = 1.0
 	if wait_for != "":
 		var w: Dictionary = actors[wait_for]
 		if w.mv >= 1.0 and w.path.is_empty():
@@ -243,6 +353,12 @@ func _process(delta: float) -> void:
 		emotes[id][1] -= delta
 		if emotes[id][1] <= 0.0:
 			emotes.erase(id)
+	fade = move_toward(fade, fade_to, delta * fade_spd)
+	flash = maxf(flash - delta * 2.0, 0.0)
+	if not busy():
+		hint_t -= delta
+	var ct = actors.get(cam_id, actors.player)
+	cam_y = lerpf(cam_y, cam_target(ct), minf(delta * 6.0, 1.0))
 	var p: Dictionary = actors.player
 	running = touches.values().has("b")
 	if pad_dir != "" and not busy() and p.mv >= 1.0:
@@ -252,7 +368,7 @@ func _process(delta: float) -> void:
 
 func check_triggers() -> void:
 	var t: Vector2i = actors.player.tile
-	for tr in data.get("triggers", []):
+	for tr in mdata.get("triggers", []):
 		var hit: bool = (tr.has("y") and int(tr.y) == t.y) or (tr.has("at") and Vector2i(tr.at[0], tr.at[1]) == t)
 		if hit and cond(tr.get("if", "")):
 			run_scene(tr.scene)
@@ -318,14 +434,23 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------- drawing ----------
 
+func cam_target(a: Dictionary) -> float:
+	var max_y := maxf(0.0, map.size() * TS - (1280.0 - 2.0 * MAP_Y))
+	return clampf(apos(a).y + TS / 2.0 - 520.0, 0.0, max_y)
+
+
+func snap_cam() -> void:
+	cam_y = cam_target(actors.player)
+
+
 func map_x() -> float:
 	return (720.0 - map[0].length() * TS) / 2.0
 
 
 func _draw() -> void:
 	var vs := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.13, 0.22, 0.14))
-	draw_set_transform(origin() + Vector2(map_x(), MAP_Y))
+	draw_rect(Rect2(Vector2.ZERO, vs), Color(mdata.get("bg", "#21382a")))
+	draw_set_transform(origin() + Vector2(map_x(), MAP_Y - cam_y))
 	for y in map.size():
 		for x in map[y].length():
 			draw_tile(map[y][x], x, y)
@@ -333,6 +458,21 @@ func _draw() -> void:
 	order.sort_custom(func(a, b): return a.tile.y < b.tile.y)
 	for a in order:
 		draw_actor(a)
+	if mdata.has("tint"):
+		draw_rect(Rect2(-2000, -2000, 5000, 8000), Color(mdata.tint))
+	for a in order:
+		if a.glow != "":
+			var b := apos(a) + Vector2(0, -32)
+			var g := Color(a.glow)
+			match a.dir:
+				"down": p4(5, 6, 1, 2, g, b); p4(10, 6, 1, 2, g, b)
+				"left": p4(4, 6, 1, 2, g, b)
+				"right": p4(11, 6, 1, 2, g, b)
+	if mdata.get("rain", false):
+		for i in 60:
+			var rx := fmod(i * 97.3 + clock * 60.0, map[0].length() * TS)
+			var ry := fmod(i * 211.7 + clock * 900.0, 1400.0) + cam_y - 80
+			draw_line(Vector2(rx, ry), Vector2(rx - 6, ry + 26), Color(0.7, 0.8, 1.0, 0.35), 2)
 	for id in emotes:
 		var a: Dictionary = actors[id]
 		var c := apos(a) + Vector2(TS / 2.0, -48)
@@ -340,8 +480,19 @@ func _draw() -> void:
 		draw_rect(Rect2(c - Vector2(18, 22), Vector2(36, 40)), Color(1, 1, 1))
 		draw_string(font, c + Vector2(-9, 13), emotes[id][0], HORIZONTAL_ALIGNMENT_CENTER, 18, 34, Color(0.8, 0.15, 0.15))
 	draw_set_transform(origin())
-	if not busy() and clock < 6.0 and Game.flags.get("intro", false):
-		draw_string(font, Vector2(0, 40), "A: talk    hold B: run", HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(1, 1, 1, 0.8))
+	if fade > 0.0:
+		draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(0, 0, 0, fade))
+	if caption != "":
+		var lines := caption.split("\n")
+		var sz := 72 if caption_big else 32
+		for i in lines.size():
+			draw_string(font, Vector2(40, 600 + (i - lines.size() / 2.0) * sz * 1.4), lines[i],
+				HORIZONTAL_ALIGNMENT_CENTER, 640, sz, Color(1, 1, 1, 0.92))
+	if flash > 0.0:
+		draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(flash_col, flash))
+	if not busy() and hint_t > 0.0:
+		draw_rect(Rect2(20, 92, 680, 56), Color(0, 0, 0, 0.45))
+		draw_string(font, Vector2(20, 130), hint, HORIZONTAL_ALIGNMENT_CENTER, 680, 26, Color(1, 1, 1, 0.9))
 	if scene_id == "" and menu == "":
 		draw_gear()
 		draw_controls()
@@ -427,6 +578,62 @@ func draw_tile(ch: String, x: int, y: int) -> void:
 			p4(0, 0, 16, 16, Color(0.55, 0.3, 0.22), o)
 			p4(0, 0, 16, 2, Color(0.4, 0.2, 0.15), o)
 			p4(6, 9, 4, 7, Color(0.3, 0.18, 0.12), o)
+		"w":   # flooded rice paddy
+			p4(0, 0, 16, 16, Color(0.22, 0.36, 0.42), o)
+			for i in 3:
+				p4(2 + i * 5, 3 + (i + h) % 3 * 4, 1, 3, Color(0.4, 0.62, 0.3), o)
+			p4((int(clock * 3.0) + x * 5) % 14, 13, 2, 1, Color(0.5, 0.62, 0.7), o)
+		"=":   # terrace wall
+			p4(0, 0, 16, 16, Color(0.42, 0.3, 0.2), o)
+			p4(0, 0, 16, 3, Color(0.35, 0.55, 0.28), o)
+			p4(h * 3, 8, 4, 1, Color(0.32, 0.22, 0.14), o)
+		"S":   # stone stairs
+			p4(0, 0, 16, 16, Color(0.5, 0.5, 0.52), o)
+			for i in 4:
+				p4(0, i * 4 + 3, 16, 1, Color(0.35, 0.35, 0.38), o)
+		"X":   # temple stone
+			p4(0, 0, 16, 16, Color(0.32, 0.31, 0.34), o)
+			p4(0, 7, 16, 1, Color(0.2, 0.2, 0.22), o)
+			p4(5 + h, 0, 1, 7, Color(0.2, 0.2, 0.22), o)
+			p4(11 - h, 8, 1, 8, Color(0.2, 0.2, 0.22), o)
+		"B":   # banyan
+			p4(0, 0, 16, 16, grass, o)
+			p4(1, 0, 14, 11, Color(0.12, 0.3, 0.16), o)
+			for i in 4:
+				p4(2 + i * 4, 9, 1, 7, Color(0.38, 0.27, 0.18), o)
+		"G":   # house on stilts
+			p4(0, 0, 16, 16, grass, o)
+			p4(0, 1, 16, 5, Color(0.55, 0.42, 0.22), o)
+			p4(1, 6, 14, 6, Color(0.45, 0.3, 0.18), o)
+			p4(2, 12, 1, 4, Color(0.3, 0.2, 0.12), o)
+			p4(13, 12, 1, 4, Color(0.3, 0.2, 0.12), o)
+			p4(7, 8, 3, 4, Color(0.95, 0.75, 0.35), o)
+		"F":   # fence
+			p4(0, 0, 16, 16, grass, o)
+			p4(0, 6, 16, 2, Color(0.55, 0.4, 0.25), o)
+			p4(0, 11, 16, 2, Color(0.55, 0.4, 0.25), o)
+			p4(2, 4, 2, 11, Color(0.45, 0.32, 0.2), o)
+			p4(11, 4, 2, 11, Color(0.45, 0.32, 0.2), o)
+		"C":   # crops
+			p4(0, 0, 16, 16, Color(0.45, 0.32, 0.2), o)
+			for i in 3:
+				p4(1, 2 + i * 5, 14, 2, Color(0.3, 0.55, 0.25), o)
+		"O":   # rock
+			p4(0, 0, 16, 16, grass, o)
+			p4(2, 5, 12, 9, Color(0.48, 0.48, 0.5), o)
+			p4(4, 4, 7, 3, Color(0.6, 0.6, 0.62), o)
+		"L":   # fallen log
+			p4(0, 0, 16, 16, grass, o)
+			p4(0, 6, 16, 6, Color(0.42, 0.28, 0.16), o)
+			p4(0, 6, 16, 1, Color(0.55, 0.38, 0.22), o)
+		"K":   # stump
+			p4(0, 0, 16, 16, grass, o)
+			p4(4, 6, 8, 8, Color(0.42, 0.28, 0.16), o)
+			p4(4, 6, 8, 2, Color(0.75, 0.6, 0.4), o)
+		"R":   # reeds in water
+			p4(0, 0, 16, 16, Color(0.25, 0.45, 0.8), o)
+			for i in 4:
+				p4(2 + i * 4, 3 + (i % 2) * 3, 1, 10, Color(0.45, 0.6, 0.3), o)
 		_:
 			p4(0, 0, 16, 16, grass, o)
 			if h == 1 or h == 3:
@@ -462,7 +669,11 @@ func draw_actor(a: Dictionary) -> void:
 	# Placeholder 16x24 figure, standing on its tile.
 	var b := o + Vector2(0, -32 - (4 if walking and a.mv < 0.5 else 0))
 	var col: Color = a.col
-	var skin := Color(0.95, 0.78, 0.62) if a.id != "shuck" else col.lightened(0.2)
+	if a.kind == "prop":
+		p4(3, 9, 10, 6, col, o)
+		p4(3, 9, 10, 2, col.lightened(0.25), o)
+		return
+	var skin := Color(0.95, 0.78, 0.62)
 	var ink := Color(0.1, 0.08, 0.12)
 	p4(4, 10, 8, 9, col, b)                    # body
 	p4(4, 19, 3, 4 - (1 if frame == 1 else 0), ink, b)   # legs

@@ -7,6 +7,7 @@ static var npc_pos := {}                 # id -> Vector2i
 static var resume := {}                  # {"scene": id, "i": step} to continue after a battle
 static var foe := -2                     # battle request: -1 training, >=0 enemy index, -2 none
 static var loaded := false
+static var map := ""                     # current overworld map id
 
 
 static func load_save() -> void:
@@ -16,9 +17,11 @@ static func load_save() -> void:
 	var cf := ConfigFile.new()
 	if cf.load("user://save.cfg") == OK:
 		flags = cf.get_value("story", "flags", {})
+		map = cf.get_value("story", "map", "")
 
 
 static func save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("story", "flags", flags)
+	cf.set_value("story", "map", map)
 	cf.save("user://save.cfg")

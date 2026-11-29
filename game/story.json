@@ -2046,6 +2046,9 @@
     "snap": true
    },
    {
+    "set": "young"
+   },
+   {
     "caption": "Ten years later",
     "t": 2.6
    },
@@ -3361,6 +3364,9 @@
    {
     "caption": "Six years later",
     "t": 3.38
+   },
+   {
+    "unset": "young"
    },
    {
     "place": "player",

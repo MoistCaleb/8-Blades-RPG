@@ -1464,9 +1464,15 @@ func draw_actor(a: Dictionary) -> void:
 		return
 	var skin := Color(0.95, 0.78, 0.62)
 	var ink := Color(0.1, 0.08, 0.12)
-	p4(4, 10, 8, 9, col, b)                    # body
-	p4(4, 19, 3, 4 - (1 if frame == 1 else 0), ink, b)   # legs
-	p4(9, 19, 3, 4 - (1 if frame == 2 else 0), ink, b)
+	# Ten-year-old Arthur (prologue): shorter body and legs, same head, feet on the same spot.
+	var kid: bool = a.cid == "arthur" and Game.flags.get("young", false)
+	var bh := 5 if kid else 9
+	var lh := 3 if kid else 4
+	if kid:
+		b.y += 20
+	p4(4, 10, 8, bh, col, b)                   # body
+	p4(4, 10 + bh, 3, lh - (1 if frame == 1 else 0), ink, b)   # legs
+	p4(9, 10 + bh, 3, lh - (1 if frame == 2 else 0), ink, b)
 	p4(4, 2, 8, 8, skin, b)                    # head
 	p4(4, 1, 8, 3, col.darkened(0.3), b)       # hair
 	match a.dir:

@@ -217,7 +217,7 @@ func pick_attack() -> String:
 
 
 func mk(b: float, k: String, fake := false, ann := false) -> Dictionary:
-	var dir := -1.0 if randf() < 0.5 else 1.0  # which way you must swipe to dodge
+	var dir := -1.0 if randf() < 0.5 else 1.0  # side the attack comes from = way you swipe
 	return {"b": b, "kind": k, "fake": fake, "done": false, "locked": false, "ann": ann, "dir": dir, "held": false, "len": 0.0}
 
 
@@ -340,11 +340,11 @@ func _process(delta: float) -> void:
 					s.done = true  # the fake pulls back just before the beat
 					lunge = 0.3
 					lunge_fake = true
-					lunge_side = -s.dir
+					lunge_side = s.dir
 				elif not s.fake and not e_pending and h > s.b + win(s):
 					s.done = true
 					take_hit(s.kind)
-					lunge_side = -s.dir
+					lunge_side = s.dir
 					if state != S.E_TURN:
 						break
 			if state == S.E_TURN and next_strike() == null and h > strikes[-1].b + strikes[-1].len + 0.7:
@@ -573,7 +573,7 @@ func enemy_input(dir: float) -> void:
 	s.done = true
 	lunge = 0.25
 	lunge_fake = false
-	lunge_side = -s.dir
+	lunge_side = s.dir
 	if s.kind == "hold":
 		add_float("Hold it!", ARTHUR_POS + Vector2(0, -170), Color(1, 0.6, 0.4))
 		take_hit(s.kind)
@@ -877,7 +877,7 @@ func _draw() -> void:
 	elif ns != null and ns.b - h < 1.0:
 		var wk := clampf(1.0 - (ns.b - h), 0, 1)
 		ec = ec.lerp(Color(0.6, 0.1, 0.1), wk)
-		ep.x += sin(t * 60.0) * 3.0 - ns.dir * 70.0 * wk  # winds up toward the attack side
+		ep.x += sin(t * 60.0) * 3.0 + ns.dir * 70.0 * wk  # winds up toward the attack side
 	ep.y -= e_kb
 	if e_flash > 0.0:
 		ec = ec.lerp(Color(1, 1, 1), e_flash / 0.1)
@@ -940,8 +940,8 @@ func _draw() -> void:
 				fade = clampf((dd - 0.9) / 0.4, 0.0, 1.0)
 				if fade <= 0.0:
 					continue
-			# Enemy notes come only from the side the attack comes from (opposite the dodge).
-			for sd in ([-1.0, 1.0] if nt[2] == 0 or nt[3] == 0.0 else [-nt[3]]):
+			# Enemy notes come only from the side the attack comes from (swipe toward it).
+			for sd in ([-1.0, 1.0] if nt[2] == 0 or nt[3] == 0.0 else [nt[3]]):
 				var np := HIT + Vector2(sd * (R_TARGET + dd * LANE_PX), 0)
 				var c: Color = Color(nt[1], fade)
 				match nt[2]:
@@ -1005,7 +1005,7 @@ func _draw() -> void:
 	# Arthur
 	var ap := ARTHUR_POS
 	if dodged_flash > 0.0:
-		ap.x += dodge_dir * 80.0 * (dodged_flash / 0.3)
+		ap.x -= dodge_dir * 80.0 * (dodged_flash / 0.3)
 	var bc: Color = BLADES[blade].col
 	draw_rect(Rect2(ap + Vector2(-32, -40), Vector2(64, 90)), Color(0.25, 0.4, 0.8))
 	draw_circle(ap + Vector2(0, -66), 28, Color(0.95, 0.8, 0.65))

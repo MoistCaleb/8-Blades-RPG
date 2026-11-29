@@ -11,10 +11,10 @@ Mobile 2D RPG built in Godot 4.4 (`game/`). Every push to `main` exports a web b
 - **Heat:** each hit heats that blade and cools the others; a full heat bar = dull blade (half damage).
 - **Break:** hits with a blade the enemy is weak to chip its shield (Perfect = 2). At 0 the enemy is stunned and takes x2 damage for two of your turns.
 - **Blade throw:** swipe UP on the ring instead of tapping. +30% damage, chips 1 shield, and the blade sticks in the enemy (unusable). Swipe on a later ring to rip it back out for another +30% pierce hit.
-- **Enemy turn:** strikes land on the beat. Their notes slide in only from the side the attack comes from, the enemy winds up toward that side, and the slash sweeps in from it; the arrow points away (your dodge). **Swipe the arrow's way** as the red ring lands to dodge (wrong way = hit). Or gamble: tap right on the beat to **Parry** for counter damage (an off-beat tap gets you hit). Acting early locks you out of that strike.
+- **Enemy turn:** strikes land on the beat. Their notes slide in only from the side the attack comes from, the enemy winds up toward that side, and the slash sweeps in from it; the arrow points at it. **Swipe toward the attack** as the red ring lands to dodge (wrong way = hit). Or gamble: tap right on the beat to **Parry** for counter damage (an off-beat tap gets you hit). Acting early locks you out of that strike.
   - **Feint:** hollow note that pulls back before the beat; tapping it gets you "Fooled!" on the real strike right after.
   - **Flurry:** 3 strikes on half-beats, zig-zagging directions.
-  - **Unblockable:** red aura, hits hard, can't be parried. Swipe the arrow's way.
+  - **Unblockable:** red aura, hits hard, can't be parried. Swipe toward it.
   - **Pincer:** purple notes from both sides. Tap to block (on the beat = parry); swiping gets you hit.
   - **Delayed:** the note runs ahead, then stalls before landing. Trust the beat.
   - **Ghost:** the note vanishes halfway in. Count it.

@@ -133,7 +133,6 @@ const EARLY_BTN := Rect2(40, 900, 300, 100)
 const LATE_BTN := Rect2(380, 900, 300, 100)
 const DONE_BTN := Rect2(210, 1040, 300, 90)
 var calibrated := false     # once synced, calib is the WHOLE audio delay
-const SYNC_BTN := Rect2(160, 860, 400, 90)
 var step := 0               # absolute 16th-note count
 var font: Font
 var tut := -1               # tutorial step (-1 = off)
@@ -155,6 +154,8 @@ func _ready() -> void:
 			calibrated = true
 		tut_done = cf.get_value("game", "tut", false)
 	from_world = Game.foe != -2
+	if Game.foe == -3:   # opened from world settings: go straight to the sync screen
+		state = S.CALIB
 	for i in 6:
 		var pl := AudioStreamPlayer.new()
 		add_child(pl)
@@ -760,12 +761,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif DONE_BTN.has_point(p):
 			save_sync()
 		return
-	if state in [S.INTRO, S.WIN, S.LOSE] and SYNC_BTN.has_point(p):
-		tut = -1
-		state = S.CALIB
-		cal_phase = 0
-		cal_taps.clear()
-		return
 	if state == S.INTRO and from_world:
 		if Game.foe == -1:
 			start_tut()
@@ -874,6 +869,9 @@ func save_cfg() -> void:
 
 func save_sync() -> void:
 	save_cfg()
+	if Game.foe == -3:
+		back_to_world()
+		return
 	add_float("Synced: sound %d / picture %+d ms" % [int(calib * 1000), int(vis * 1000)], Vector2(360, 760), Color(0.6, 1, 0.7))
 	state = S.INTRO
 
@@ -1342,14 +1340,10 @@ func _draw() -> void:
 				draw_rect(b[0], Color(0.2, 0.22, 0.3))
 				draw_rect(b[0], Color(0.6, 0.65, 0.8), false, 3)
 				txt(b[1], b[0].get_center() + Vector2(0, 10), 30, Color(1, 1, 1))
-		if state in [S.INTRO, S.WIN, S.LOSE]:
-			draw_rect(SYNC_BTN, Color(0.2, 0.22, 0.3))
-			draw_rect(SYNC_BTN, Color(0.6, 0.65, 0.8), false, 3)
-			if state == S.INTRO and not from_world:
-				draw_rect(TUT_BTN, Color(0.2, 0.22, 0.3))
-				draw_rect(TUT_BTN, Color(0.6, 0.65, 0.8), false, 3)
-				txt("Training", TUT_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
-			txt(("Sync audio  (%d ms)" % int(calib * 1000)) if calibrated else "Sync audio", SYNC_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
+		if state == S.INTRO and not from_world:
+			draw_rect(TUT_BTN, Color(0.2, 0.22, 0.3))
+			draw_rect(TUT_BTN, Color(0.6, 0.65, 0.8), false, 3)
+			txt("Training", TUT_BTN.get_center() + Vector2(0, 10), 28, Color(1, 1, 1))
 
 
 func vis_delay(dd: float) -> float:

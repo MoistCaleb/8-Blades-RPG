@@ -16,6 +16,11 @@ var actors := {}
 var dlg: Dialogue
 var font: Font
 var clock := 0.0
+var menu := ""            # "" | "first" (first-launch sync offer) | "settings"
+var sync_ms := -1         # saved audio delay, -1 = never synced
+const GEAR := Rect2(636, 20, 64, 64)
+const BTN_A := Rect2(160, 640, 400, 90)
+const BTN_B := Rect2(160, 760, 400, 90)
 
 var hold := false
 var touch_start := Vector2.ZERO
@@ -52,6 +57,16 @@ func _ready() -> void:
 	dlg = Dialogue.new()
 	add_child(dlg)
 	dlg.done.connect(next_step)
+	var cf := ConfigFile.new()
+	cf.load("user://sync.cfg")
+	if cf.has_section_key("audio", "lat2"):
+		sync_ms = int(cf.get_value("audio", "lat2") * 1000)
+	if not cf.get_value("game", "sync_offered", false):
+		cf.set_value("game", "sync_offered", true)
+		cf.save("user://sync.cfg")
+		if sync_ms < 0:
+			menu = "first"
+			return   # intro runs after the offer (Later) or on return from sync
 	if not Game.resume.is_empty():
 		var r: Dictionary = Game.resume
 		Game.resume = {}
@@ -103,7 +118,7 @@ func try_move(a: Dictionary, dir: String, forced := false) -> bool:
 
 
 func busy() -> bool:
-	return scene_id != "" or dlg.active
+	return scene_id != "" or dlg.active or menu != ""
 
 
 # ---------- scenes ----------
@@ -172,11 +187,31 @@ func start_battle(c: Dictionary) -> void:
 	if c.has("flag"):
 		Game.flags[c.flag] = true   # applied now; the battle can't be lost, only retried
 	Game.resume = {"scene": scene_id, "i": step}
+	leave()
+
+
+func leave() -> void:
 	Game.npc_pos = {}
 	for id in actors:
 		Game.npc_pos[id] = [actors[id].tile, actors[id].dir]
 	Game.save()
 	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func open_sync() -> void:
+	Game.foe = -3
+	leave()
+
+
+func menu_tap(p: Vector2) -> void:
+	if BTN_A.has_point(p):
+		open_sync()
+	elif BTN_B.has_point(p):
+		var was := menu
+		menu = ""
+		if was == "first" and not Game.flags.get("intro", false):
+			run_scene("intro")
+	queue_redraw()
 
 
 # ---------- loop ----------
@@ -252,9 +287,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		hold = true
 		moved = false
 		drag_dir = ""
-		if dlg.active:
+		var p0: Vector2 = event.position - origin()
+		if menu != "":
+			menu_tap(p0)
+			hold = false
+		elif dlg.active:
 			dlg.tap()
 			hold = false
+		elif scene_id == "" and GEAR.has_point(p0):
+			menu = "settings"
+			hold = false
+			queue_redraw()
 		return
 	if hold and not moved and not busy():
 		# Tap: face a tapped neighbour tile, then talk to whoever is in front.
@@ -295,6 +338,41 @@ func _draw() -> void:
 	draw_set_transform(origin())
 	if not busy() and clock < 6.0 and Game.flags.get("intro", false):
 		draw_string(font, Vector2(0, 1220), "Drag to walk  -  tap to talk", HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(1, 1, 1, 0.8))
+	if scene_id == "" and menu == "":
+		draw_gear()
+	if menu != "":
+		draw_menu()
+
+
+func draw_gear() -> void:
+	var c := GEAR.get_center()
+	draw_rect(GEAR, Color(0, 0, 0, 0.35))
+	for i in 8:
+		var a := TAU * i / 8.0
+		draw_line(c + Vector2.from_angle(a) * 12, c + Vector2.from_angle(a) * 24, Color(1, 1, 1), 8)
+	draw_circle(c, 15, Color(1, 1, 1))
+	draw_circle(c, 7, Color(0.13, 0.22, 0.14))
+
+
+func button(r: Rect2, label: String) -> void:
+	draw_rect(r, Color(0.2, 0.22, 0.3))
+	draw_rect(r, Color(0.6, 0.65, 0.8), false, 3)
+	draw_string(font, r.position + Vector2(0, 58), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 30, Color(1, 1, 1))
+
+
+func draw_menu() -> void:
+	draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(0, 0, 0, 0.75))
+	var title := "Settings"
+	var body := "Audio sync: " + (("%d ms" % sync_ms) if sync_ms >= 0 else "not set")
+	if menu == "first":
+		title = "Welcome to 8 Blades"
+		body = "Battles are played to the beat.\nSync the music to your device first?\n(About 30 seconds. You can redo it\nany time from the gear icon.)"
+	draw_string(font, Vector2(0, 380), title, HORIZONTAL_ALIGNMENT_CENTER, 720, 44, Color(1, 1, 1))
+	var lines := body.split("\n")
+	for i in lines.size():
+		draw_string(font, Vector2(0, 450 + i * 40), lines[i], HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(0.85, 0.85, 0.9))
+	button(BTN_A, "Sync now" if menu == "first" else "Sync audio")
+	button(BTN_B, "Later" if menu == "first" else "Close")
 
 
 func p4(x: float, y: float, w: float, h: float, c: Color, o := Vector2.ZERO) -> void:

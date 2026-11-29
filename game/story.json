@@ -303,12 +303,11 @@
     "snap": true
    },
    {
-    "caption": "Java. Night.",
-    "t": 2.08
-   },
-   {
     "fade": "in",
     "t": 1.25
+   },
+   {
+    "loc": "Java. Night."
    },
    {
     "walk": "player",
@@ -405,6 +404,10 @@
     "icon": "..."
    },
    {
+    "portal": "forsaken",
+    "t": 2.4
+   },
+   {
     "flash": 0.8,
     "col": "#9ff0ff",
     "snd": "boom",
@@ -423,16 +426,21 @@
   ],
   "river": [
    {
+    "smoke": [
+     9,
+     4
+    ]
+   },
+   {
     "zoom": 1.8,
     "snap": true
    },
    {
-    "caption": "Britannia",
-    "t": 1.95
-   },
-   {
     "fade": "in",
     "t": 1.25
+   },
+   {
+    "loc": "Britannia"
    },
    {
     "walk": "player",
@@ -480,7 +488,7 @@
     "zoom": 1.0
    },
    {
-    "wait": 1.5
+    "wait": 2.5
    },
    {
     "turn": "player",

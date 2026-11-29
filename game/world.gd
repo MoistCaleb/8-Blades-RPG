@@ -62,6 +62,12 @@ var warp_to := 0.0
 var shake := 0.0
 var tint_ov = null        # scene override of the map tint ("" = none)
 var weather = null        # scene override: "rain" | "snow" | ""
+var loc := ""             # location banner text, shown over the scene
+var loc_t := 0.0
+var smoke_at = null       # tile with a rising smoke plume (per map)
+var portal_id := ""       # actor opening a time portal (sends the carried baby away)
+var portal_t := 0.0
+var portal_dur := 1.0
 static var SFX := {}      # procedural sounds, built once
 var sfx_pl: Array = []
 var amb_pl: AudioStreamPlayer
@@ -157,6 +163,7 @@ func load_map(id: String, at = null, dir := "") -> void:
 	cam_id = "player"
 	tint_ov = null
 	weather = null
+	smoke_at = null
 	warp = 0.0
 	warp_to = 0.0
 	set_amb(mdata.get("amb", ""))
@@ -352,6 +359,19 @@ func next_step() -> void:
 	elif c.has("carry"):
 		actors[c.carry].carry = c.get("v", true)
 		next_step()
+	elif c.has("loc"):
+		loc = c.loc
+		loc_t = float(c.get("t", 3.5))
+		next_step()
+	elif c.has("smoke"):
+		smoke_at = Vector2(c.smoke[0], c.smoke[1])
+		next_step()
+	elif c.has("portal"):
+		portal_id = c.portal
+		portal_t = 0.0
+		portal_dur = float(c.get("t", 2.2))
+		wait_t = portal_dur
+		play("hum")
 	elif c.has("sfx"):
 		play(c.sfx, float(c.get("db", 0.0)))
 		next_step()
@@ -478,6 +498,13 @@ func _process(delta: float) -> void:
 			emotes.erase(id)
 	fade = move_toward(fade, fade_to, delta * fade_spd)
 	flash = maxf(flash - delta * 2.0, 0.0)
+	loc_t = maxf(loc_t - delta, 0.0)
+	if portal_id != "":
+		portal_t += delta
+		if portal_t >= portal_dur * 0.35 and actors.has(portal_id):
+			actors[portal_id].carry = false
+		if portal_t >= portal_dur:
+			portal_id = ""
 	if not busy():
 		hint_t -= delta
 	for id in actors:
@@ -629,6 +656,10 @@ func _draw() -> void:
 				"down": p4(5, 6, 1, 2, g, b); p4(10, 6, 1, 2, g, b)
 				"left": p4(4, 6, 1, 2, g, b)
 				"right": p4(11, 6, 1, 2, g, b)
+	if smoke_at != null:
+		draw_smoke(smoke_at * TS + Vector2(TS / 2.0, TS / 2.0))
+	if portal_id != "" and actors.has(portal_id):
+		draw_portal(actors[portal_id])
 	var wx = weather if weather != null else ("rain" if mdata.get("rain", false) else "")
 	if wx == "snow":
 		for i in 70:
@@ -655,6 +686,12 @@ func _draw() -> void:
 		for i in lines.size():
 			draw_string(font, Vector2(40, 600 + (i - lines.size() / 2.0) * sz * 1.4), lines[i],
 				HORIZONTAL_ALIGNMENT_CENTER, 640, sz, Color(1, 1, 1, 0.92))
+	if loc_t > 0.0:
+		var la := minf(1.0, minf((3.5 - loc_t) * 2.5, loc_t * 1.6))
+		draw_rect(Rect2(110, 170, 500, 70), Color(0.04, 0.04, 0.08, 0.6 * la))
+		draw_rect(Rect2(150, 176, 420, 2), Color(0.95, 0.85, 0.5, la))
+		draw_rect(Rect2(150, 232, 420, 2), Color(0.95, 0.85, 0.5, la))
+		draw_string(font, Vector2(110, 218), loc, HORIZONTAL_ALIGNMENT_CENTER, 500, 34, Color(1, 0.97, 0.88, la))
 	if flash > 0.0:
 		draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(flash_col, flash))
 	if not busy() and hint_t > 0.0:
@@ -922,6 +959,38 @@ func draw_item(a: Dictionary, b: Vector2) -> void:
 	elif a.item == "trinket" and a.dir != "up":
 		var x2 := 11 if a.dir != "left" else 2
 		p4(x2, 15, 3, 3, Color(0.85, 0.69, 0.29), b)
+
+
+func draw_smoke(o: Vector2) -> void:
+	# Smouldering wreck: embers at the base, grey puffs drifting up and right.
+	draw_rect(Rect2(o + Vector2(-26, -6), Vector2(52, 14)), Color(0.12, 0.08, 0.06))
+	for i in 6:
+		var e := Vector2(sin(i * 2.7) * 20.0, -4 + sin(clock * 9.0 + i) * 3.0)
+		draw_rect(Rect2(o + e, Vector2(6, 6)), Color(1.0, 0.45 + 0.3 * sin(clock * 7.0 + i), 0.1, 0.9))
+	for i in 18:
+		var k := fmod(clock * 0.22 + i / 18.0, 1.0)
+		var p := o + Vector2(-k * 70.0 + sin(clock + i * 1.9) * 18.0 * k, -k * 560.0)
+		var r := 18.0 + k * 64.0
+		draw_circle(p, r, Color(0.2, 0.19, 0.19, 0.75 * (1.0 - k)))
+
+
+func draw_portal(a: Dictionary) -> void:
+	# Swirling rift above the holder; the bundle floats up into it and vanishes.
+	var k := portal_t / portal_dur
+	var c := apos(a) + Vector2(TS / 2.0, -70)
+	var size := minf(k / 0.25, 1.0) * (1.0 - smoothstep(0.8, 1.0, k))
+	for i in 4:
+		var rr := (20.0 + i * 12.0) * size
+		var a0 := clock * (5.0 - i) + i
+		draw_arc(c, rr, a0, a0 + 4.2, 24, Color(0.62, 0.94, 1.0, 0.9 - i * 0.18), 5.0)
+	draw_circle(c, 14.0 * size, Color(0.9, 1.0, 1.0, 0.9))
+	var m := clampf((k - 0.35) / 0.4, 0.0, 1.0)
+	if k >= 0.35 and m < 1.0:
+		var chest := apos(a) + Vector2(TS / 2.0, 20)
+		var bp := chest.lerp(c, m)
+		var sc := 1.0 - m * 0.8
+		draw_rect(Rect2(bp - Vector2(12, 10) * sc, Vector2(24, 20) * sc), Color(0.93, 0.9, 0.8))
+		draw_rect(Rect2(bp - Vector2(8, 8) * sc, Vector2(12, 12) * sc), Color(0.95, 0.78, 0.62))
 
 
 func wob(y: float) -> float:

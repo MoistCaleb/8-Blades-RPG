@@ -39,8 +39,12 @@ var wait_t := 0.0
 var wait_for := ""
 var emotes := {}   # id -> [icon, time left]
 var tex_cache := {}
-var cam_y := 0.0
+var cam := Vector2.ZERO   # map point shown at FOCUS
 var cam_id := "player"
+var cam_pt = null         # Vector2 tile focus when a cam step gives [x, y]
+var zoom := 1.0
+var zoom_to := 1.0
+const FOCUS := Vector2(360, 580)
 var fade := 0.0           # black overlay alpha
 var fade_to := 0.0
 var fade_spd := 1.0
@@ -125,7 +129,8 @@ func add_actor(id: String, cid: String, n: Dictionary, tile: Vector2i, dir: Stri
 	actors[id] = {"id": id, "cid": cid, "name": d.get("name", cid), "col": Color(d.get("col", "#888888")),
 		"glow": d.get("glow", ""), "kind": d.get("kind", ""),
 		"tile": tile, "from": tile, "mv": 1.0, "dir": dir, "path": [], "show": n.get("show", ""),
-		"talk": n.get("talk", ""), "steps": 0, "spd": 1.0, "hidden": n.get("hidden", false)}
+		"talk": n.get("talk", ""), "steps": 0, "spd": 1.0, "hidden": n.get("hidden", false),
+		"down": false, "fall": 0.0, "carry": n.get("carry", false)}
 
 
 func cond(c: String) -> bool:
@@ -185,6 +190,8 @@ func next_step() -> void:
 	if step >= steps.size():
 		scene_id = ""
 		cam_id = "player"
+		cam_pt = null
+		zoom_to = 1.0
 		Game.save()
 		return
 	var c: Dictionary = steps[step]
@@ -276,7 +283,25 @@ func next_step() -> void:
 		a.spd = float(c.get("spd", 1.0))
 		wait_t = STEP_T / a.spd + 0.05
 	elif c.has("cam"):
-		cam_id = c.cam
+		if c.cam is Array:
+			cam_pt = Vector2(c.cam[0], c.cam[1])
+		else:
+			cam_id = c.cam
+			cam_pt = null
+		next_step()
+	elif c.has("zoom"):
+		zoom_to = float(c.zoom)
+		if c.get("snap", false):
+			zoom = zoom_to
+		next_step()
+	elif c.has("fall"):
+		actors[c.fall].down = true
+		wait_t = 0.6
+	elif c.has("rise"):
+		actors[c.rise].down = false
+		wait_t = 0.4
+	elif c.has("carry"):
+		actors[c.carry].carry = c.get("v", true)
 		next_step()
 	elif c.has("hint"):
 		hint = c.hint
@@ -357,8 +382,11 @@ func _process(delta: float) -> void:
 	flash = maxf(flash - delta * 2.0, 0.0)
 	if not busy():
 		hint_t -= delta
-	var ct = actors.get(cam_id, actors.player)
-	cam_y = lerpf(cam_y, cam_target(ct), minf(delta * 6.0, 1.0))
+	for id in actors:
+		var a: Dictionary = actors[id]
+		a.fall = move_toward(a.fall, 1.0 if a.down else 0.0, delta * 3.0)
+	zoom = lerpf(zoom, zoom_to, minf(delta * 3.0, 1.0))
+	cam = cam.lerp(cam_target(), minf(delta * 6.0, 1.0))
 	var p: Dictionary = actors.player
 	running = touches.values().has("b")
 	if pad_dir != "" and not busy() and p.mv >= 1.0:
@@ -434,13 +462,26 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------- drawing ----------
 
-func cam_target(a: Dictionary) -> float:
-	var max_y := maxf(0.0, map.size() * TS - (1280.0 - 2.0 * MAP_Y))
-	return clampf(apos(a).y + TS / 2.0 - 520.0, 0.0, max_y)
+func cam_target() -> Vector2:
+	# Focus point in map pixels, kept inside the map (centred when the map is narrower than the view).
+	var f: Vector2
+	if cam_pt != null:
+		f = cam_pt * TS + Vector2(TS, TS) / 2.0
+	else:
+		f = apos(actors.get(cam_id, actors.player)) + Vector2(TS, TS) / 2.0
+	var mw: float = map[0].length() * TS
+	var mh: float = map.size() * TS
+	var hw := 360.0 / zoom
+	f.x = mw / 2.0 if mw <= hw * 2.0 else clampf(f.x, hw, mw - hw)
+	var lo := FOCUS.y / zoom - MAP_Y
+	var hi := mh + MAP_Y - (1280.0 - FOCUS.y) / zoom
+	f.y = maxf(minf(f.y, hi), lo)
+	return f
 
 
 func snap_cam() -> void:
-	cam_y = cam_target(actors.player)
+	zoom = zoom_to
+	cam = cam_target()
 
 
 func map_x() -> float:
@@ -450,18 +491,25 @@ func map_x() -> float:
 func _draw() -> void:
 	var vs := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, vs), Color(mdata.get("bg", "#21382a")))
-	draw_set_transform(origin() + Vector2(map_x(), MAP_Y - cam_y))
+	var base := Transform2D(0.0, Vector2(zoom, zoom), 0.0, origin() + FOCUS - cam * zoom)
+	draw_set_transform_matrix(base)
 	for y in map.size():
 		for x in map[y].length():
 			draw_tile(map[y][x], x, y)
 	var order: Array = actors.values().filter(visible_actor)
 	order.sort_custom(func(a, b): return a.tile.y < b.tile.y)
 	for a in order:
-		draw_actor(a)
+		if a.fall > 0.0:
+			var piv := apos(a) + Vector2(TS / 2.0, TS - 6.0)
+			draw_set_transform_matrix(base * Transform2D(0.0, piv) * Transform2D(a.fall * PI / 2.0, Vector2.ZERO) * Transform2D(0.0, -piv))
+			draw_actor(a)
+			draw_set_transform_matrix(base)
+		else:
+			draw_actor(a)
 	if mdata.has("tint"):
 		draw_rect(Rect2(-2000, -2000, 5000, 8000), Color(mdata.tint))
 	for a in order:
-		if a.glow != "":
+		if a.glow != "" and a.fall == 0.0:
 			var b := apos(a) + Vector2(0, -32)
 			var g := Color(a.glow)
 			match a.dir:
@@ -471,7 +519,7 @@ func _draw() -> void:
 	if mdata.get("rain", false):
 		for i in 60:
 			var rx := fmod(i * 97.3 + clock * 60.0, map[0].length() * TS)
-			var ry := fmod(i * 211.7 + clock * 900.0, 1400.0) + cam_y - 80
+			var ry := fmod(i * 211.7 + clock * 900.0, 1400.0) + cam.y - 700
 			draw_line(Vector2(rx, ry), Vector2(rx - 6, ry + 26), Color(0.7, 0.8, 1.0, 0.35), 2)
 	for id in emotes:
 		var a: Dictionary = actors[id]
@@ -665,6 +713,7 @@ func draw_actor(a: Dictionary) -> void:
 		var fh := tex.get_height() / 4.0
 		var src := Rect2(frame * fw, ROW[a.dir] * fh, fw, fh)
 		draw_texture_rect_region(tex, Rect2(o + Vector2(TS / 2.0 - fw * 2.0, TS - fh * 4.0), Vector2(fw, fh) * 4.0), src)
+		draw_bundle(a, o + Vector2(0, -32))
 		return
 	# Placeholder 16x24 figure, standing on its tile.
 	var b := o + Vector2(0, -32 - (4 if walking and a.mv < 0.5 else 0))
@@ -689,3 +738,13 @@ func draw_actor(a: Dictionary) -> void:
 			p4(11, 6, 1, 2, ink, b); p4(4, 3, 3, 6, col.darkened(0.3), b)
 		"up":
 			p4(4, 3, 8, 6, col.darkened(0.3), b)
+	draw_bundle(a, b)
+
+
+func draw_bundle(a: Dictionary, b: Vector2) -> void:
+	# Swaddled baby held at the chest (hidden behind the body when facing up).
+	if not a.carry or a.dir == "up":
+		return
+	var x := 5 if a.dir == "down" else (2 if a.dir == "left" else 8)
+	p4(x, 11, 6, 5, Color(0.93, 0.9, 0.8), b)
+	p4(x + 1, 11, 3, 3, Color(0.95, 0.78, 0.62), b)

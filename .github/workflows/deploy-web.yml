@@ -38,6 +38,10 @@ jobs:
           S="<script>(function(){var B='$V';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(v){v=v.trim();if(v&&v!==B)location.replace(location.pathname+'?v='+v);}).catch(function(){});}chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk();});})();</script>"
           sed -i "s#</head>#$S</head>#" build/web/index.html
           grep -q "var B='$V'" build/web/index.html
+          # Build stamp in the page itself (outside the game) so stale HTML is obvious.
+          D="<div style='position:fixed;left:6px;top:6px;font:12px sans-serif;color:rgba(255,255,255,.6);z-index:99;pointer-events:none'>web $V</div>"
+          sed -i "s#</body>#$D</body>#" build/web/index.html
+          grep -q "web $V" build/web/index.html
           # Kill switch for the old PWA service worker that kept serving stale builds.
           printf '%s\n' "self.addEventListener('install',function(){self.skipWaiting();});" "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}).then(function(){return self.registration.unregister();}).then(function(){return self.clients.matchAll({type:'window'});}).then(function(cs){cs.forEach(function(c){c.navigate(c.url);});}));});" > build/web/index.service.worker.js
       - uses: actions/upload-pages-artifact@v3

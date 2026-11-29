@@ -23,14 +23,14 @@ const FLY_TIME := 0.25   # blade flight to / from the enemy
 const PARRY_DMG := 8      # dodge within PERFECT of the beat = parry
 # kind: [weight, damage, dodge window in beats]
 const ATTACKS := {
-	"strike": [40, 12, 0.3],
-	"feint": [25, 12, 0.3],
-	"flurry": [20, 6, 0.22],
-	"unblock": [15, 22, 0.4],
-	"pincer": [15, 14, 0.3],  # both sides at once: tap to block
-	"delay": [0, 12, 0.3],    # note stalls before landing
-	"ghost": [0, 12, 0.3],    # note vanishes halfway: count the beat
-	"hold": [0, 16, 0.35],    # press on the beat, hold until the bar ends
+	"strike": [40, 18, 0.3],
+	"feint": [25, 18, 0.3],
+	"flurry": [20, 9, 0.22],
+	"unblock": [15, 32, 0.4],
+	"pincer": [15, 20, 0.3],  # both sides at once: tap to block
+	"delay": [0, 18, 0.3],    # note stalls before landing
+	"ghost": [0, 18, 0.3],    # note vanishes halfway: count the beat
+	"hold": [0, 24, 0.35],    # press on the beat, hold until the bar ends
 }
 const ENEMIES := [
 	{"name": "Black Shuck", "hp": 200, "col": Color(0.17, 0.17, 0.22), "boss": false, "song": "moor",
@@ -53,6 +53,11 @@ const ENEMIES := [
 		"atk": {"strike": 30, "hold": 30, "pincer": 20, "unblock": 20}},
 	{"name": "Gogmagog, half-blind", "hp": 200, "col": Color(0.42, 0.38, 0.3), "boss": true, "sc": 1.25, "eyes": 1, "song": "knight",
 		"atk": {"flurry": 35, "unblock": 25, "delay": 20, "strike": 20}},
+	# The crypt under St. Aldhelm's
+	{"name": "Restless Dead", "hp": 130, "col": Color(0.45, 0.5, 0.42), "boss": false, "song": "moor", "atk": {"ghost": 40, "delay": 35, "strike": 25}},
+	{"name": "Grave Rat Swarm", "hp": 90, "col": Color(0.3, 0.26, 0.22), "boss": false, "song": "fang", "atk": {"flurry": 60, "pincer": 20, "strike": 20}},
+	{"name": "The Hollow Priest", "hp": 280, "col": Color(0.3, 0.32, 0.4), "boss": true, "song": "moor",
+		"atk": {"ghost": 25, "hold": 20, "feint": 20, "delay": 20, "unblock": 15}},
 ]
 const ARENA := 3   # free-play foes (the rest are story fights)
 const DUMMY := {"name": "Training Dummy", "hp": 999, "col": Color(0.35, 0.28, 0.2), "boss": false, "atk": {"strike": 1}}
@@ -225,7 +230,7 @@ func _ready() -> void:
 		if blades.is_empty():
 			blades = [CLARENT]  # chapter 1 and before: Clarent only
 		if blades.size() == 1:
-			weak = [blades[0].el]
+			weak = []  # one blade: no elemental weakness, only PERFECT hits wear down shields
 	if Game.foe == -3:   # opened from world settings: go straight to the sync screen
 		state = S.CALIB
 	for i in 6:
@@ -322,7 +327,10 @@ func start_fight() -> void:
 
 func new_weak() -> void:
 	var opts: Array = blades.map(func(b): return b.el)
-	if opts.size() > 1:
+	if opts.size() < 2:
+		weak = []
+		return
+	if not weak.is_empty():
 		opts.erase(weak[0])
 	weak = [opts.pick_random()]
 
@@ -393,7 +401,7 @@ func plan_enemy_turn() -> void:
 		add_float("ENRAGED!", ENEMY_POS + Vector2(0, -190), Color(1, 0.2, 0.2))
 	var b := ceilf(hb()) + 2.0
 	var tight := 0.5 if enraged else 0.0
-	for n in (randi_range(2, 3) if enraged else randi_range(1, 2)):
+	for n in (randi_range(3, 4) if enraged else randi_range(2, 3)):
 		b -= tight
 		match pick_attack():
 			"delay":
@@ -588,6 +596,8 @@ func tap_attack(tt: float, act := "") -> void:
 	var chip := 0
 	if b.el in weak:
 		chip = 2 if label == "PERFECT" else 1
+	elif weak.is_empty() and label == "PERFECT":
+		chip = 1
 	chip += combo_chip
 	if throw:
 		chip += 1  # thrown / ripped-out blades pierce
@@ -698,7 +708,8 @@ func end_enemy_turn() -> void:
 		plan_enemy_turn()  # tutorial: defense lessons repeat enemy turns
 		return
 	new_weak()
-	add_float("Weak to " + String(weak[0]).to_upper(), ENEMY_POS + Vector2(0, 160), EL_COL[weak[0]])
+	if not weak.is_empty():
+		add_float("Weak to " + String(weak[0]).to_upper(), ENEMY_POS + Vector2(0, 160), EL_COL[weak[0]])
 	start_player_turn()
 
 

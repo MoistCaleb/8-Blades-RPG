@@ -102,6 +102,7 @@ for (x, y) in road:
     if 105 <= y <= 134:
         for dx in (-1, 0, 1):
             put(x + dx, y, ",")
+put(25, 106, "X"); put(27, 106, "X")   # north gate: chained until the crypt key comes back up
 box(30, 115, 36, 123, "X")   # the church
 put(33, 124, ",")
 for gy in range(109, 131, 3):
@@ -156,15 +157,24 @@ foe("r_w2", R_AR, 30, 186, ambush=3)
 foe("r_w3", R_SP, 28, 178, patrol="RRRRRLLLLL", d="right")
 # Churchyard
 foe("r_c1", R_BR, 20, 126, ambush=3)
+foe("r_c2", 11, 11, 118, ambush=2)
+foe("r_c3", 11, 22, 110, ambush=2)
+# Woods and Hollin road: more scouts
+foe("r_w4", R_AR, 12, 186, patrol="RRRRRRLLLLLL", d="right")
+foe("r_w5", R_BR, 22, 173, ambush=3)
 # Moors: fog ambushes and an elite captain
 foe("r_m1", R_BR, 37, 92, ambush=3)
 foe("r_m2", R_AR, 22, 86, ambush=3)
 foe("r_m3", R_SP, 13, 76, ambush=3)
 foe("r_m4", R_CAP, 24, 70, patrol="RRRRRRLLLLLL", d="right")
 foe("r_m5", R_BR, 27, 62, ambush=3)
+foe("r_m6", R_SP, 36, 84, patrol="LLLLLLRRRRRR", d="left")
+foe("r_m7", R_AR, 16, 68, ambush=3)
+foe("r_m8", R_SP, 30, 101, ambush=3)
 # Cliffs
 foe("r_k1", R_CAP, 28, 32, patrol="RRRRRLLLLL", d="right")
 foe("r_k2", R_AR, 34, 26, ambush=2)
+foe("r_k3", R_BR, 20, 36, ambush=2)
 
 npcs["fire1"] = {"char": "fire", "at": [13, 192], "talk": "rest"}
 npcs["fire2"] = {"char": "fire", "at": [25, 158], "talk": "rest"}
@@ -180,6 +190,7 @@ npcs["smith"] = {"char": "smith", "at": [27, 148], "talk": "n_smith"}
 npcs["widow"] = {"char": "widow", "at": [11, 154], "talk": "n_widow"}
 npcs["child"] = {"char": "child", "at": [31, 160], "talk": "n_child"}
 npcs["monk"] = {"char": "monk", "at": [34, 145], "talk": "n_monk"}
+npcs["sexton"] = {"char": "sexton", "at": [26, 106], "dir": "down", "talk": "n_sexton", "show": "!crypt_open"}
 npcs["north"] = {"char": "guard", "at": [32, 139], "dir": "down", "talk": "n_north"}
 # Bosses (appear in their scenes)
 npcs["shuck"] = {"char": "shuck", "at": [14, 113], "hidden": True}
@@ -196,9 +207,55 @@ regions = [
 ]
 triggers = [
     {"y": 120, "scene": "shuck", "if": "!beat_shuck"},
+    {"at": [33, 124], "scene": "crypt_in", "if": "!crypt_open"},
     {"y": 52, "scene": "redcap", "if": "!beat_redcap"},
     {"y": 19, "scene": "gog1", "if": "!gog_down"},
 ]
+
+# The crypt under St. Aldhelm's: two winding wings that meet below the priest's chamber.
+crypt = [r.replace(".", "d") for r in [
+    "DDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDD.......DDDDDDD",
+    "DDDDDD.Z.....Z.DDDDDD",
+    "DDDDDD.........DDDDDD",
+    "DDDDDD.Z.....Z.DDDDDD",
+    "DDDDDDDD.....DDDDDDDD",
+    "DDDDDDDDDD.DDDDDDDDDD",
+    "D...DDDDDD.DDDDDD...D",
+    "D.Z.................D",
+    "D...DDDDDDDDDDDDD...D",
+    "DD.DDDDDDDDDDDDDDD.DD",
+    "DD.DDDDDDDDDDDDDDD.DD",
+    "D.....DDDDDDDDD.....D",
+    "D.Z.Z.DDDDDDDDD.Z.Z.D",
+    "D.....DDDDDDDDD.....D",
+    "DDD.DDDDDDDDDDDDD.DDD",
+    "DDD.DDDDDDDDDDDDD.DDD",
+    "DDD...............DDD",
+    "DDDDDDDDDD.DDDDDDDDDD",
+    "DDDDDDD.......DDDDDDD",
+    "DDDDDDD.Z...Z.DDDDDDD",
+    "DDDDDDD.......DDDDDDD",
+    "DDDDDDDDD...DDDDDDDDD",
+    "DDDDDDDDDDSDDDDDDDDDD"]]
+cnpcs = {}
+def cfoe(id, f, x, y, patrol="", ambush=0, d="down"):
+    n = {"char": {11: "dead", 12: "rats"}[f], "at": [x, y], "foe": f, "dir": d}
+    if patrol:
+        n["patrol"] = patrol
+    if ambush:
+        n["ambush"] = ambush
+        n["hidden"] = True
+    cnpcs[id] = n
+cfoe("c_1", 12, 6, 17, patrol="LLLRRR", d="left")
+cfoe("c_2", 12, 14, 17, patrol="RRRLLL", d="right")
+cfoe("c_3", 11, 3, 13, ambush=2)
+cfoe("c_4", 11, 17, 13, ambush=2)
+cfoe("c_5", 12, 1, 7, ambush=2)
+cfoe("c_6", 12, 18, 8, ambush=2)
+cfoe("c_7", 11, 7, 8, patrol="RRRRRRLLLLLL", d="right")
+cnpcs["priest"] = {"char": "priest", "at": [10, 2], "hidden": True}
+cnpcs["fire_c"] = {"char": "fire", "at": [12, 21], "talk": "rest"}
 
 lake = ["~~~~~~~~~~~", "~~~~~~~~~~~", "~~~~~~~~~~~", "~~~~sss~~~~", "~ssssssss~~",
         "sssssssssss", "___________", "^^___._^^^^", "^^^^^^^^^^^"]
@@ -246,6 +303,29 @@ S["n_monk"] = [say("monk", "Beyond the cliffs lies a lake no map agrees on. The 
 S["n_north"] = [say("north", "North gate. Past here it's the churchyard, then the moors, then the cliffs."),
                 say("north", "Fog on the moors hides them. They'll jump you from it. Keep your blade loose.")]
 
+S["n_sexton"] = [say("sexton", "Gate's chained, lad. Has been since the dog started walking the graves."),
+                 say("sexton", "Father Hollis took the key down into the crypt to bless the old dead. He never came back up."),
+                 say("sexton", "The way down is through the church door. I'd not go myself. I'd not go for a crown.")]
+S["crypt_in"] = [{"fade": "out", "t": 0.6}, {"map": "crypt", "at": [10, 22], "dir": "up"}, {"fade": "in", "t": 0.8},
+                 {"loc": "The Crypt of St. Aldhelm"},
+                 say("player", "Cold. And something down here is still breathing."),
+                 {"hint": "Step back onto the stair to leave. The fire here is safe."}]
+S["crypt_out"] = [{"fade": "out", "t": 0.5}, {"map": "britannia", "at": [33, 125], "dir": "down"}, {"fade": "in", "t": 0.6}]
+S["priest"] = [
+    {"cam": [10, 3]}, {"place": "priest", "at": [10, 2], "dir": "down"}, {"flash": 0.3, "col": "#b0c0ff", "snd": "hum"},
+    say("priest", "Another one come for the key. They all come for the key."),
+    say("player", "Father Hollis? The sexton is waiting for you."),
+    say("priest", "Hollis is a name. I was a name once. Now I am the door, and the door stays shut.", "angry"),
+    {"battle": 13, "flag": "beat_priest"},
+    {"cam": [10, 3]}, {"fall": "priest"}, {"wait": 0.6},
+    say("priest", "...Light. I can see the light again. Take it, boy. Tell them I'm sorry.", "sad"),
+    {"hide": "priest"}, {"flash": 0.4, "col": "#fff2b0", "snd": "chime"},
+    {"caption": "You found the north gate key.", "t": 2.0},
+    {"set": "crypt_open"},
+    {"fade": "out", "t": 1.0}, {"map": "britannia", "at": [26, 108], "dir": "up"}, {"fade": "in", "t": 1.0},
+    say("player", "The chain's off. North, then. The moors."),
+    {"save": True},
+]
 S["shuck"] = [
     {"cam": [14, 114]}, {"flash": 0.3, "col": "#cfd8ff", "shake": 0.4},
     {"place": "shuck", "at": [14, 114], "dir": "down"}, {"wait": 0.6},
@@ -269,6 +349,7 @@ S["redcap"] = [
 S["gog1"] = [
     {"cam": "gog"}, {"zoom": 0.8}, {"shake": 0.8}, {"sfx": "thud"}, {"wait": 0.8},
     say("gog", "SMALL KING. I REMEMBER YOUR FATHER'S SMELL."),
+    {"memory": "king", "t": 2.0, "text": "a crowned man, falling"},
     say("player", "Then you remember how this ends."),
     {"battle": 8, "flag": "gog_p1"},
     {"cam": "gog"}, {"shake": 0.6},
@@ -302,8 +383,9 @@ S["lake"] = [
     {"place": "merlin", "at": [3, 6], "dir": "up"}, {"fade": "in", "t": 1.5}, {"loc": "The Misty Lake"}, {"wait": 0.8},
     say("player", "No giant. No Clarent. Just mist."),
     {"place": "lady", "at": [5, 3], "dir": "down"}, {"flash": 0.6, "col": "#e8f4ff", "snd": "pop"}, {"wait": 0.6},
-    say("lady", "Clarent was a sword of peace, child of Camelot. You drew it in war, and the lake has taken it."),
-    say("lady", "Take this instead. Forged for the one true king, and for no one else."),
+    say("lady", "Peace, child of Camelot. You have done nothing wrong here."),
+    say("lady", "Clarent slipped past my reach. Some blades choose their own road, and that one has already chosen."),
+    say("lady", "Its road is not yours. Take this instead. Forged for the one true king, and for no one else."),
     {"walk": "player", "path": "U"}, {"give": "player", "item": "blade"}, {"flash": 0.8, "col": "#fff2b0", "snd": "pop"},
     {"set": "excalibur"},
     {"caption": "Excalibur", "big": True, "t": 2.5},
@@ -317,7 +399,7 @@ S["lake"] = [
     say("player", "I'm breaking it."),
     {"swing": "player"}, {"hide": "scabbard"}, {"flash": 0.5, "col": "#c08cff", "shake": 0.5}, {"set": "scabbard_destroyed"},
     {"warp": 1.0}, {"wait": 0.5},
-    {"caption": "...the whisper says a name.\nIt is yours, spoken by someone who hates you.", "t": 3.5},
+    {"memory": "whisper", "t": 3.5, "text": "...the whisper says a name.\nIt is yours, spoken by someone who hates you."},
     {"warp": 0.0}, {"wait": 0.5},
     say("merlin", "What did you see?"),
     say("player", "Someone who knows me. Who wants the crown more than I do."),
@@ -330,9 +412,18 @@ S["lake"] = [
     {"caption": "Later. The shallows.", "t": 2.0},
     {"walk": "mordred", "path": "LL", "spd": 0.6}, {"turn": "mordred", "dir": "up"},
     {"place": "clarent", "at": [6, 4]}, {"wait": 0.6},
-    say("mordred", "A peace sword, thrown away by a boy who thinks he's king."),
-    {"hide": "clarent"}, {"give": "mordred", "item": "blade"}, {"flash": 0.4, "col": "#ff3030"},
-    say("mordred", "Finders keepers, little king."),
+    say("mordred", "So the lake spat something out. Clarent. The little king's peace sword."),
+    say("mordred", "Keep it. I've no use for peace."),
+    {"turn": "mordred", "dir": "right"}, {"walk": "mordred", "path": "R", "spd": 0.6},
+    {"sfx": "hum"}, {"bolt": "clarent", "at": "mordred", "t": 0.5},
+    {"hide": "clarent"}, {"give": "mordred", "item": "blade"}, {"flash": 0.5, "col": "#ff3030", "snd": "crack", "shake": 1.0},
+    {"memory": "bind", "t": 2.2},
+    {"emote": "mordred", "icon": "!"},
+    say("mordred", "Get off me. Let go. LET GO!", "angry"),
+    {"swing": "mordred", "snd": "whoosh"}, {"swing": "mordred", "snd": "whoosh"},
+    say("mordred", "...My hand won't open."),
+    {"wait": 1.0}, {"turn": "mordred", "dir": "down"},
+    say("mordred", "Fine. You want a war, sword? Then you chose the right hand."),
     {"wait": 1.0}, {"fade": "out", "t": 2.0}, {"set": "ch1_done"},
     {"caption": "End of Chapter 1.\nMore soon.", "t": 5.0},
 ]
@@ -364,7 +455,34 @@ d["maps"]["lake"] = {"player": "arthur", "bg": "#20303a", "amb": "water", "regio
                          "scabbard": {"at": [7, 6], "hidden": True}, "mordred": {"at": [9, 5], "hidden": True},
                          "clarent": {"at": [6, 4], "hidden": True}},
                      "restart": [{"if": "!ch1_done", "scene": "lake"}]}
+d["chars"].update({
+    "sexton": {"name": "Old Sexton", "col": "#5a5048"},
+    "priest": {"name": "The Hollow Priest", "col": "#4a5068", "glow": "#b0c0ff"},
+    "dead": {"name": "Restless Dead", "col": "#6a7460"},
+    "rats": {"name": "Grave Rats", "col": "#4a3c30", "kind": "dog"},
+})
+d["maps"]["crypt"] = {"player": "arthur", "bg": "#0a080c", "amb": "wind", "tiles": crypt, "npcs": cnpcs, "start": [10, 22],
+                      "regions": [{"y": [0, 24], "name": "The Crypt of St. Aldhelm", "tint": "#10081840"}],
+                      "triggers": [{"y": 5, "scene": "priest", "if": "!beat_priest"}, {"at": [10, 23], "scene": "crypt_out"}]}
 d["scenes"].update(S)
+# Memory vignettes in the prologue's flashbacks (idempotent).
+sc = d["scenes"]
+def has_mem(k):
+    return any("memory" in c for c in sc[k])
+if not has_mem("opening"):
+    o = sc["opening"]
+    o.insert(1, {"memory": "flight", "hold": True})
+    o.insert(len(o) - 1, {"memory": ""})
+if not has_mem("clearing"):
+    ids = {"fire on a hillside temple": "temple", "a great scale, tipping": "scale",
+           "a ring of empty thrones": "thrones", "an armoured hand": "hand"}
+    sc["clearing"] = [{"memory": ids[c["caption"]], "t": 1.3, "text": c["caption"]} if c.get("caption") in ids else c
+                      for c in sc["clearing"]]
+if not has_mem("return_home"):
+    r = sc["return_home"]
+    for line, m in [("the scale", "scale"), ("EMPTY.", "thrones"), ("A R T H U R", "three")]:
+        i = next(k for k, c in enumerate(r) if c.get("text", "").startswith(line))
+        r.insert(i + 1, {"memory": m, "t": 1.4})
 # The prologue now leads into chapter 1.
 m = d["scenes"]["montage"]
 i = next((k for k, c in enumerate(m) if c.get("caption", "").startswith("End of the prologue")), None)

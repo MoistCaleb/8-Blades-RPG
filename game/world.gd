@@ -8,7 +8,7 @@ const MAP_Y := 60.0
 const DIRS := {"down": Vector2i(0, 1), "up": Vector2i(0, -1), "left": Vector2i(-1, 0), "right": Vector2i(1, 0)}
 const LET := {"U": "up", "D": "down", "L": "left", "R": "right"}
 const ROW := {"down": 0, "left": 1, "right": 2, "up": 3}
-const SOLID := "#TH~wGXBFOLK=CRAQ+^Y"
+const SOLID := "#TH~wGXBFOLK=CRAQ+^YDZ"
 
 var data := {}
 var mdata := {}           # current map entry from story.json maps
@@ -64,6 +64,9 @@ var tint_ov = null        # scene override of the map tint ("" = none)
 var weather = null        # scene override: "rain" | "snow" | ""
 var loc := ""             # location banner text, shown over the scene
 var loc_t := 0.0
+var mem := ""             # memory vignette id drawn over the screen ("" = none)
+var mem_t := 0.0
+var mem_dur := 0.0        # 0 = held until {"memory": ""}
 var smoke_at = null       # tile with a rising smoke plume (per map)
 var portal_id := ""       # actor opening a time portal (sends the carried baby away)
 var portal_t := 0.0
@@ -265,6 +268,7 @@ func next_step() -> void:
 	caption = ""
 	if step >= steps.size():
 		scene_id = ""
+		mem = ""
 		cam_id = "player"
 		cam_pt = null
 		zoom_to = 1.0
@@ -453,6 +457,21 @@ func next_step() -> void:
 	elif c.has("warp"):
 		warp_to = float(c.warp)
 		next_step()
+	elif c.has("memory"):
+		# Placeholder animated memory/vision vignette. "t" blocks for that long; "hold" keeps it up behind dialogue.
+		if c.memory == "":
+			mem_dur = mem_t + 0.35
+			next_step()
+		else:
+			mem = c.memory
+			mem_t = 0.0
+			caption = c.get("text", "")
+			caption_big = false
+			mem_dur = 0.0 if c.get("hold", false) else float(c.get("t", 1.5))
+			if mem_dur == 0.0:
+				next_step()
+			else:
+				wait_t = mem_dur
 	elif c.has("tint"):
 		tint_ov = c.tint
 		next_step()
@@ -565,6 +584,10 @@ func _process(delta: float) -> void:
 	amb_pl.volume_db = -10.0 + linear_to_db(maxf(1.0 - fade, 0.001))   # ambience fades with the screen
 	flash = maxf(flash - delta * 2.0, 0.0)
 	loc_t = maxf(loc_t - delta, 0.0)
+	if mem != "":
+		mem_t += delta
+		if mem_dur > 0.0 and mem_t >= mem_dur:
+			mem = ""
 	for bl in bolts.duplicate():
 		bl.t += delta
 		if bl.t >= bl.dur:
@@ -891,11 +914,14 @@ func _draw() -> void:
 	draw_set_transform(origin())
 	if fade > 0.0:
 		draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(0, 0, 0, fade))
+	if mem != "":
+		draw_memory()
 	if caption != "":
 		var lines := caption.split("\n")
 		var sz := 72 if caption_big else 32
+		var cy := 1110.0 if mem != "" else 600.0
 		for i in lines.size():
-			draw_string(font, Vector2(40, 600 + (i - lines.size() / 2.0) * sz * 1.4), lines[i],
+			draw_string(font, Vector2(40, cy + (i - lines.size() / 2.0) * sz * 1.4), lines[i],
 				HORIZONTAL_ALIGNMENT_CENTER, 640, sz, Color(1, 1, 1, 0.92))
 	if loc_t > 0.0:
 		var la := minf(1.0, minf((3.5 - loc_t) * 2.5, loc_t * 1.6))
@@ -1214,6 +1240,28 @@ func draw_tile(ch: String, x: int, y: int) -> void:
 			p4(0, 0, 16, 16, grass, o)
 			p4(4, 6, 8, 8, Color(0.42, 0.28, 0.16), o)
 			p4(4, 6, 8, 2, Color(0.75, 0.6, 0.4), o)
+		"d":   # crypt flagstones
+			p4(0, 0, 16, 16, Color(0.2, 0.19, 0.22), o)
+			p4(0, 7, 16, 1, Color(0.14, 0.13, 0.16), o)
+			p4(7 if (x + y) % 2 == 0 else 3, 0, 1, 7, Color(0.14, 0.13, 0.16), o)
+			p4(11 if (x + y) % 2 == 0 else 13, 8, 1, 8, Color(0.14, 0.13, 0.16), o)
+			if h == 3:
+				p4(4, 10, 2, 1, Color(0.3, 0.28, 0.3), o)
+		"D":   # crypt wall
+			p4(0, 0, 16, 16, Color(0.09, 0.08, 0.11), o)
+			if y + 1 < map.size() and map[y + 1][x] != "D":
+				p4(0, 6, 16, 10, Color(0.26, 0.24, 0.28), o)
+				p4(0, 10, 16, 1, Color(0.18, 0.16, 0.2), o)
+				p4(5 + h, 6, 1, 4, Color(0.18, 0.16, 0.2), o)
+				if (x * 5 + y) % 7 == 0:   # wall torch
+					p4(7, 6, 2, 4, Color(0.4, 0.25, 0.1), o)
+					p4(6, 3 + sin(clock * 9.0 + x) * 0.6, 4, 3, Color(1, 0.6, 0.15), o)
+		"Z":   # stone coffin
+			p4(0, 0, 16, 16, Color(0.2, 0.19, 0.22), o)
+			p4(3, 1, 10, 14, Color(0.36, 0.35, 0.38), o)
+			p4(4, 2, 8, 12, Color(0.44, 0.43, 0.46), o)
+			p4(7, 4, 2, 7, Color(0.3, 0.29, 0.32), o)
+			p4(5, 6, 6, 2, Color(0.3, 0.29, 0.32), o)
 		"+":   # gravestone
 			p4(0, 0, 16, 16, Color(0.2, 0.3, 0.22), o)
 			p4(4, 3, 8, 11, Color(0.5, 0.5, 0.54), o)
@@ -1565,3 +1613,187 @@ func set_amb(id: String) -> void:
 	if SFX.has(id):
 		amb_pl.stream = SFX[id]
 		amb_pl.play()
+
+
+# ---------- memory vignettes (placeholder animation) ----------
+var mem_a := 1.0
+
+func mc(c: Color, a := 1.0) -> Color:
+	return Color(c.r, c.g, c.b, c.a * a * mem_a)
+
+
+func mpoly(pts: Array, c: Color) -> void:
+	draw_colored_polygon(PackedVector2Array(pts), mc(c))
+
+
+func mfig(p: Vector2, s: float, c: Color, ph := 0.0, hood := false) -> void:
+	# A plain silhouette: head, body, legs that stride with ph.
+	draw_circle(p + Vector2(0, -150) * s, 22 * s, mc(c))
+	if hood:
+		mpoly([p + Vector2(-30, -140) * s, p + Vector2(0, -190) * s, p + Vector2(30, -140) * s], c)
+	mpoly([p + Vector2(-26, -126) * s, p + Vector2(26, -126) * s, p + Vector2(34, -40) * s, p + Vector2(-34, -40) * s], c)
+	draw_line(p + Vector2(-12, -44) * s, p + Vector2(-12 + sin(ph) * 22, 0) * s, mc(c), 14 * s)
+	draw_line(p + Vector2(12, -44) * s, p + Vector2(12 - sin(ph) * 22, 0) * s, mc(c), 14 * s)
+
+
+func draw_memory() -> void:
+	var t := mem_t
+	mem_a = minf(t / 0.3, 1.0)
+	if mem_dur > 0.0:
+		mem_a = minf(mem_a, (mem_dur - t) / 0.3)
+	mem_a = clampf(mem_a, 0.0, 1.0) * (0.93 + 0.07 * sin(clock * 37.0))   # old-film flicker
+	var o := origin()
+	var C := Vector2(360, 640)
+	draw_rect(Rect2(-2000, -2000, 5000, 5000), mc(Color(0.03, 0.02, 0.03)))
+	match mem:
+		"temple", "flight":   # a hillside temple on fire (and someone fleeing it)
+			for i in 12:
+				draw_rect(Rect2(0, 260 + i * 50, 720, 50), mc(Color(0.04, 0.02, 0.05).lerp(Color(0.55, 0.16, 0.05), i / 11.0)))
+			var hy := 780.0 if mem == "temple" else 700.0
+			var ts := 1.0 if mem == "temple" else 0.5
+			mpoly([Vector2(0, 1020), Vector2(0, hy + 140), Vector2(220, hy + 40), Vector2(360, hy), Vector2(500, hy + 40), Vector2(720, hy + 140), Vector2(720, 1020)], Color(0.06, 0.04, 0.05))
+			for i in 4:
+				var w := (260.0 - i * 55.0) * ts
+				draw_rect(Rect2(360 - w / 2, hy - (i + 1) * 40 * ts, w, 40 * ts), mc(Color(0.02, 0.01, 0.02)))
+			mpoly([Vector2(360 - 40 * ts, hy - 160 * ts), Vector2(360, hy - 230 * ts), Vector2(360 + 40 * ts, hy - 160 * ts) ], Color(0.02, 0.01, 0.02))
+			draw_circle(Vector2(360, hy - 100 * ts), 180 * ts * (1.0 + 0.06 * sin(t * 9.0)), mc(Color(1, 0.4, 0.1, 0.12)))
+			for i in 46:
+				var k := fmod(t * 0.9 + i * 0.137, 1.0)
+				var fx := 360 + sin(i * 12.9) * 130 * ts + sin(t * 3 + i) * 12 * ts
+				var fy := hy - k * 330 * ts
+				draw_circle(Vector2(fx, fy), (14 - k * 11) * ts, mc(Color(1, 0.75, 0.2).lerp(Color(0.9, 0.1, 0.05), k), 1.0 - k))
+			if mem == "flight":
+				for i in 60:   # rain
+					var rx := fmod(i * 97.0 + t * 260.0, 760.0) - 20
+					var ry := 260 + fmod(i * 53.0 + t * 900.0, 760.0)
+					draw_line(Vector2(rx, ry), Vector2(rx - 8, ry + 26), mc(Color(0.6, 0.65, 0.8, 0.35)), 2)
+				var px := 120.0 + fmod(t * 70.0, 520.0)
+				mfig(Vector2(px, 960), 0.9, Color(0, 0, 0), t * 11.0)
+				draw_circle(Vector2(px + 26, 870), 20, mc(Color(0.85, 0.8, 0.7)))   # the bundle
+		"scale":   # a great scale, tipping
+			var ang := sin(t * 1.7) * 0.08 + minf(t * 0.35, 1.0) * 0.42
+			draw_circle(C, 300, mc(Color(0.9, 0.75, 0.3, 0.06)))
+			draw_rect(Rect2(350, 470, 20, 420), mc(Color(0.75, 0.6, 0.25)))
+			mpoly([Vector2(270, 900), Vector2(450, 900), Vector2(400, 870), Vector2(320, 870)], Color(0.75, 0.6, 0.25))
+			for sd in [-1.0, 1.0]:
+				var tip: Vector2 = Vector2(360, 480) + Vector2(cos(ang), sin(ang)) * 230 * sd
+				var pan: Vector2 = tip + Vector2(0, 220)
+				draw_line(tip, pan + Vector2(-60, 0), mc(Color(0.6, 0.5, 0.25)), 3)
+				draw_line(tip, pan + Vector2(60, 0), mc(Color(0.6, 0.5, 0.25)), 3)
+				mpoly([pan + Vector2(-70, 0), pan + Vector2(70, 0), pan + Vector2(40, 34), pan + Vector2(-40, 34)], Color(0.8, 0.65, 0.3))
+				if sd < 0:
+					draw_circle(pan + Vector2(0, -22), 22, mc(Color(1, 0.95, 0.7)))
+				else:
+					draw_circle(pan + Vector2(0, -30), 32, mc(Color(0.2, 0.05, 0.1)))
+					draw_circle(pan + Vector2(0, -30), 38, mc(Color(0.8, 0.1, 0.1, 0.2)))
+			draw_set_transform(o + Vector2(360, 480), ang)
+			draw_rect(Rect2(-240, -8, 480, 16), mc(Color(0.85, 0.7, 0.3)))
+			draw_set_transform(o)
+			draw_circle(Vector2(360, 480), 16, mc(Color(0.95, 0.8, 0.35)))
+		"thrones":   # a ring of empty thrones, turning
+			mpoly([Vector2(320, 240), Vector2(400, 240), Vector2(560, 860), Vector2(160, 860)], Color(0.9, 0.9, 1, 0.07))
+			var order: Array = []
+			for i in 8:
+				var a := t * 0.35 + i * TAU / 8.0
+				order.append([sin(a), a])
+			order.sort_custom(func(x, y): return x[0] < y[0])
+			for e in order:
+				var a: float = e[1]
+				var dep := (sin(a) + 1.0) / 2.0
+				var sc := 0.55 + 0.45 * dep
+				var p := Vector2(360 + cos(a) * 250, 700 + sin(a) * 110)
+				var c := Color(0.18, 0.17, 0.22).lerp(Color(0.5, 0.48, 0.56), dep)
+				draw_rect(Rect2(p + Vector2(-36, -150) * sc, Vector2(72, 150) * sc), mc(c))
+				draw_rect(Rect2(p + Vector2(-50, -50) * sc, Vector2(100, 22) * sc), mc(c.darkened(0.2)))
+				draw_rect(Rect2(p + Vector2(-50, -28) * sc, Vector2(14, 28) * sc), mc(c))
+				draw_rect(Rect2(p + Vector2(36, -28) * sc, Vector2(14, 28) * sc), mc(c))
+				draw_circle(p + Vector2(0, -150) * sc, 14 * sc, mc(Color(0.9, 0.75, 0.3, 0.5 + 0.5 * dep)))
+			for i in 18:
+				draw_circle(Vector2(300 + fmod(i * 41.0, 140.0) + sin(t + i) * 10, 860 - fmod(t * 30.0 + i * 61.0, 600.0)), 2, mc(Color(1, 1, 0.9, 0.5)))
+		"hand":   # an armoured hand, closing
+			for i in 30:
+				var k := fmod(t * 0.5 + i * 0.21, 1.0)
+				draw_circle(Vector2(fmod(i * 131.0, 720.0), 1000 - k * 700), 3, mc(Color(1, 0.4, 0.1), 1.0 - k))
+			var curl := clampf(t / 1.2, 0.0, 1.0) * 1.2
+			var steel := Color(0.42, 0.44, 0.5)
+			mpoly([Vector2(270, 1000), Vector2(450, 1000), Vector2(470, 740), Vector2(250, 740)], steel.darkened(0.3))
+			for f in 4:
+				var b := Vector2(268 + f * 56, 740)
+				var p := b
+				var a := -PI / 2
+				for seg in 3:
+					a += curl * (0.5 + seg * 0.15)
+					var q := p + Vector2(cos(a), sin(a)) * (62 - seg * 10)
+					draw_line(p, q, mc(steel.lightened(0.1 * seg)), 40 - seg * 5)
+					draw_circle(q, 18 - seg * 2, mc(steel.darkened(0.15)))
+					p = q
+			draw_line(Vector2(250, 840), Vector2(200 + 60 * curl, 700), mc(steel), 44)
+			draw_circle(Vector2(360, 880), 20, mc(Color(0.9, 0.1, 0.1)))
+			draw_circle(Vector2(360, 880), 34 + 6 * sin(t * 6.0), mc(Color(1, 0.1, 0.1, 0.25)))
+		"three":   # three of him, all saying your name
+			for i in 3:
+				var g := Vector2(sin(t * 23.0 + i * 4.0), 0) * (6.0 if fmod(t + i * 0.3, 0.7) < 0.1 else 0.0)
+				var p := Vector2(180 + i * 180, 940 - (40 if i == 1 else 0)) + g * 3.0
+				var s := 1.2 if i == 1 else 1.0
+				mfig(p, s * 2.2, Color(0.12, 0.08, 0.16), 0.0, true)
+				for ex in [-14.0, 14.0]:
+					draw_circle(p + Vector2(ex, -330) * s, 7 * s, mc(Color(0.8, 0.55, 1, 0.6 + 0.4 * sin(t * 5.0 + i))))
+		"whisper":   # the scabbard speaks
+			for i in 6:
+				var r := fmod(t * 120.0 + i * 70.0, 420.0)
+				draw_arc(C, r, 0, TAU, 64, mc(Color(0.8, 0.1, 0.15), 1.0 - r / 420.0), 4)
+			var open := clampf(t - 0.6, 0.0, 0.4) / 0.4
+			for ex in [-90.0, 90.0]:
+				draw_rect(Rect2(C + Vector2(ex - 40, -180 - 12 * open), Vector2(80, 24 * open + 2)), mc(Color(1, 0.15, 0.15)))
+			draw_set_transform(o + C + Vector2(0, 120), 0.1 * sin(t * 2.0))
+			draw_rect(Rect2(-230, -22, 460, 44), mc(Color(0.45, 0.28, 0.16)))
+			for i in 7:
+				draw_rect(Rect2(-200 + i * 60, -22, 18, 44), mc(Color(0.6, 0.3, 0.12)))
+			draw_set_transform(o)
+		"king":   # a crowned man falls
+			for i in 12:
+				draw_rect(Rect2(0, 260 + i * 63, 720, 63), mc(Color(0.4, 0.06, 0.05).lerp(Color(0.08, 0.02, 0.03), i / 11.0)))
+			draw_rect(Rect2(0, 940, 720, 80), mc(Color(0.05, 0.02, 0.02)))
+			var fa := clampf((t - 0.3) / 0.9, 0.0, 1.0)
+			fa = fa * fa * PI / 2.0 * 0.95
+			draw_set_transform(o + Vector2(330, 940), -fa)
+			mfig(Vector2.ZERO, 2.4, Color(0.02, 0.01, 0.01))
+			if t < 0.5:
+				mpoly([Vector2(-34, -400), Vector2(-34, -440), Vector2(-17, -420), Vector2(0, -450), Vector2(17, -420), Vector2(34, -440), Vector2(34, -400)], Color(0.95, 0.8, 0.3))
+			draw_set_transform(o)
+			if t >= 0.5:
+				var k := minf(t - 0.5, 1.0)
+				var cp := Vector2(330 + 260 * k, 520 + 420 * k * k)
+				draw_set_transform(o + cp, k * 9.0)
+				mpoly([Vector2(-34, 20), Vector2(-34, -20), Vector2(-17, 0), Vector2(0, -30), Vector2(17, 0), Vector2(34, -20), Vector2(34, 20)], Color(0.95, 0.8, 0.3))
+				draw_set_transform(o)
+		"bind":   # Clarent will not let go
+			draw_circle(C, 260, mc(Color(0.8, 0.05, 0.05, 0.08 + 0.05 * sin(t * 8.0))))
+			draw_rect(Rect2(346, 260, 28, 440), mc(Color(0.85, 0.88, 0.97)))
+			mpoly([Vector2(346, 260), Vector2(360, 220), Vector2(374, 260)], Color(0.85, 0.88, 0.97))
+			draw_rect(Rect2(280, 700, 160, 24), mc(Color(0.55, 0.5, 0.6)))
+			draw_rect(Rect2(347, 724, 26, 110), mc(Color(0.3, 0.2, 0.2)))
+			draw_rect(Rect2(300, 730, 120, 90), mc(Color(0.16, 0.1, 0.14)))   # the hand around the grip
+			draw_rect(Rect2(310, 820, 100, 200), mc(Color(0.16, 0.1, 0.14)))
+			var tight := clampf(t / 1.5, 0.0, 1.0)
+			for i in 5:
+				var pts := PackedVector2Array()
+				for j in 25:
+					var y := 560.0 + j * 18.0 + i * 8.0
+					pts.append(Vector2(360 + sin(j * 0.6 + t * 6.0 + i * 1.3) * lerpf(200.0, 70.0, tight), y))
+				draw_polyline(pts, mc(Color(1, 0.15, 0.15, 0.7)), 4)
+			draw_rect(Rect2(354, 300, 12, 380), mc(Color(1, 0.2, 0.2, tight * 0.8)))
+		_:
+			pass
+	# Memory frame: dark bands top and bottom, soft vignette, grain.
+	for i in 8:
+		var a := 1.0 - i / 8.0
+		draw_rect(Rect2(0, 240 + i * 12, 720, 12), mc(Color(0.03, 0.02, 0.03), a))
+		draw_rect(Rect2(0, 1028 - i * 12, 720, 12), mc(Color(0.03, 0.02, 0.03), a))
+	draw_rect(Rect2(-2000, -2000, 5000, 2240), mc(Color(0.03, 0.02, 0.03)))
+	draw_rect(Rect2(-2000, 1040, 5000, 2000), mc(Color(0.03, 0.02, 0.03)))
+	var seed := int(clock * 24.0)
+	for i in 40:
+		var h := (seed * 7919 + i * 104729) % 100003
+		draw_rect(Rect2(h % 720, 240 + (h / 720) % 800, 3, 3), mc(Color(1, 0.95, 0.85, 0.12)))
+	draw_rect(Rect2(0, 240, 720, 800), mc(Color(0.55, 0.4, 0.2, 0.08)))   # sepia wash

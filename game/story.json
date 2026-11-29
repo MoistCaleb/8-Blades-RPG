@@ -114,6 +114,24 @@
    "name": "???",
    "col": "#2a1a2a",
    "glow": "#ff3030"
+  },
+  "sexton": {
+   "name": "Old Sexton",
+   "col": "#5a5048"
+  },
+  "priest": {
+   "name": "The Hollow Priest",
+   "col": "#4a5068",
+   "glow": "#b0c0ff"
+  },
+  "dead": {
+   "name": "Restless Dead",
+   "col": "#6a7460"
+  },
+  "rats": {
+   "name": "Grave Rats",
+   "col": "#4a3c30",
+   "kind": "dog"
   }
  },
  "maps": {
@@ -466,7 +484,7 @@
     "^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmmm^^^^^^^^^^^^^^^^",
     "^^^^^^^^^^^^^^^^^^^^^mmOm,,,mmmm^^^^^^^^^^^^^^^^",
     "#####################;;;;,,,;;;;################",
-    "######XXXXXXXXXXXXXXXXXXX,,,XXXXXXXXXXX#########",
+    "######XXXXXXXXXXXXXXXXXXXX,XXXXXXXXXXXX#########",
     "######X;;;;;;;;;;;;;;;;;;,,,;;;;;;;;;;X#########",
     "######X;;;;;;;;;;;;;;;;;;,,,;;;;;;;;;;X#########",
     "######X;;+;;+;;+;;+;;+;;;,,,;;+;;+;;+;X#########",
@@ -616,6 +634,49 @@
      "ambush": 3,
      "hidden": true
     },
+    "r_c2": {
+     "char": "rebel",
+     "at": [
+      11,
+      118
+     ],
+     "foe": 11,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "r_c3": {
+     "char": "rebel",
+     "at": [
+      22,
+      110
+     ],
+     "foe": 11,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "r_w4": {
+     "char": "rebel",
+     "at": [
+      12,
+      186
+     ],
+     "foe": 4,
+     "dir": "right",
+     "patrol": "RRRRRRLLLLLL"
+    },
+    "r_w5": {
+     "char": "rebel",
+     "at": [
+      22,
+      173
+     ],
+     "foe": 5,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
     "r_m1": {
      "char": "rebel",
      "at": [
@@ -670,6 +731,38 @@
      "ambush": 3,
      "hidden": true
     },
+    "r_m6": {
+     "char": "rebel",
+     "at": [
+      36,
+      84
+     ],
+     "foe": 3,
+     "dir": "left",
+     "patrol": "LLLLLLRRRRRR"
+    },
+    "r_m7": {
+     "char": "rebel",
+     "at": [
+      16,
+      68
+     ],
+     "foe": 4,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
+    "r_m8": {
+     "char": "rebel",
+     "at": [
+      30,
+      101
+     ],
+     "foe": 3,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
     "r_k1": {
      "char": "captain",
      "at": [
@@ -687,6 +780,17 @@
       26
      ],
      "foe": 4,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "r_k3": {
+     "char": "rebel",
+     "at": [
+      20,
+      36
+     ],
+     "foe": 5,
      "dir": "down",
      "ambush": 2,
      "hidden": true
@@ -791,6 +895,16 @@
      ],
      "talk": "n_monk"
     },
+    "sexton": {
+     "char": "sexton",
+     "at": [
+      26,
+      106
+     ],
+     "dir": "down",
+     "talk": "n_sexton",
+     "show": "!crypt_open"
+    },
     "north": {
      "char": "guard",
      "at": [
@@ -838,6 +952,14 @@
      "y": 120,
      "scene": "shuck",
      "if": "!beat_shuck"
+    },
+    {
+     "at": [
+      33,
+      124
+     ],
+     "scene": "crypt_in",
+     "if": "!crypt_open"
     },
     {
      "y": 52,
@@ -971,6 +1093,157 @@
      "scene": "lake"
     }
    ]
+  },
+  "crypt": {
+   "player": "arthur",
+   "bg": "#0a080c",
+   "amb": "wind",
+   "tiles": [
+    "DDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDdddddddDDDDDDD",
+    "DDDDDDdZdddddZdDDDDDD",
+    "DDDDDDdddddddddDDDDDD",
+    "DDDDDDdZdddddZdDDDDDD",
+    "DDDDDDDDdddddDDDDDDDD",
+    "DDDDDDDDDDdDDDDDDDDDD",
+    "DdddDDDDDDdDDDDDDdddD",
+    "DdZdddddddddddddddddD",
+    "DdddDDDDDDDDDDDDDdddD",
+    "DDdDDDDDDDDDDDDDDDdDD",
+    "DDdDDDDDDDDDDDDDDDdDD",
+    "DdddddDDDDDDDDDdddddD",
+    "DdZdZdDDDDDDDDDdZdZdD",
+    "DdddddDDDDDDDDDdddddD",
+    "DDDdDDDDDDDDDDDDDdDDD",
+    "DDDdDDDDDDDDDDDDDdDDD",
+    "DDDdddddddddddddddDDD",
+    "DDDDDDDDDDdDDDDDDDDDD",
+    "DDDDDDDdddddddDDDDDDD",
+    "DDDDDDDdZdddZdDDDDDDD",
+    "DDDDDDDdddddddDDDDDDD",
+    "DDDDDDDDDdddDDDDDDDDD",
+    "DDDDDDDDDDSDDDDDDDDDD"
+   ],
+   "npcs": {
+    "c_1": {
+     "char": "rats",
+     "at": [
+      6,
+      17
+     ],
+     "foe": 12,
+     "dir": "left",
+     "patrol": "LLLRRR"
+    },
+    "c_2": {
+     "char": "rats",
+     "at": [
+      14,
+      17
+     ],
+     "foe": 12,
+     "dir": "right",
+     "patrol": "RRRLLL"
+    },
+    "c_3": {
+     "char": "dead",
+     "at": [
+      3,
+      13
+     ],
+     "foe": 11,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "c_4": {
+     "char": "dead",
+     "at": [
+      17,
+      13
+     ],
+     "foe": 11,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "c_5": {
+     "char": "rats",
+     "at": [
+      1,
+      7
+     ],
+     "foe": 12,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "c_6": {
+     "char": "rats",
+     "at": [
+      18,
+      8
+     ],
+     "foe": 12,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "c_7": {
+     "char": "dead",
+     "at": [
+      7,
+      8
+     ],
+     "foe": 11,
+     "dir": "right",
+     "patrol": "RRRRRRLLLLLL"
+    },
+    "priest": {
+     "char": "priest",
+     "at": [
+      10,
+      2
+     ],
+     "hidden": true
+    },
+    "fire_c": {
+     "char": "fire",
+     "at": [
+      12,
+      21
+     ],
+     "talk": "rest"
+    }
+   },
+   "start": [
+    10,
+    22
+   ],
+   "regions": [
+    {
+     "y": [
+      0,
+      24
+     ],
+     "name": "The Crypt of St. Aldhelm",
+     "tint": "#10081840"
+    }
+   ],
+   "triggers": [
+    {
+     "y": 5,
+     "scene": "priest",
+     "if": "!beat_priest"
+    },
+    {
+     "at": [
+      10,
+      23
+     ],
+     "scene": "crypt_out"
+    }
+   ]
   }
  },
  "scenes": {
@@ -980,9 +1253,16 @@
     "t": 0
    },
    {
+    "memory": "flight",
+    "hold": true
+   },
+   {
     "say": "voice",
     "name": "???",
     "text": "Listen to me. Take him and run. Away from the temple. Don't stop, don't look back, don't —"
+   },
+   {
+    "memory": ""
    },
    {
     "goto": "java_in"
@@ -1403,20 +1683,24 @@
     "t": 0.15
    },
    {
-    "caption": "fire on a hillside temple",
-    "t": 0.78
+    "memory": "temple",
+    "t": 1.3,
+    "text": "fire on a hillside temple"
    },
    {
-    "caption": "a great scale, tipping",
-    "t": 0.78
+    "memory": "scale",
+    "t": 1.3,
+    "text": "a great scale, tipping"
    },
    {
-    "caption": "a ring of empty thrones",
-    "t": 0.78
+    "memory": "thrones",
+    "t": 1.3,
+    "text": "a ring of empty thrones"
    },
    {
-    "caption": "an armoured hand",
-    "t": 0.78
+    "memory": "hand",
+    "t": 1.3,
+    "text": "an armoured hand"
    },
    {
     "fade": "in",
@@ -1905,8 +2189,16 @@
     "text": "the scale... the s c a l e... tipping"
    },
    {
+    "memory": "scale",
+    "t": 1.4
+   },
+   {
     "say": "w3",
     "text": "EMPTY. ALL OF THEM, EMPTY."
+   },
+   {
+    "memory": "thrones",
+    "t": 1.4
    },
    {
     "turn": "player",
@@ -1945,6 +2237,10 @@
    {
     "say": "w1",
     "text": "A R T H U R"
+   },
+   {
+    "memory": "three",
+    "t": 1.4
    },
    {
     "flash": 0.5,
@@ -3089,6 +3385,11 @@
     "text": "SMALL KING. I REMEMBER YOUR FATHER'S SMELL."
    },
    {
+    "memory": "king",
+    "t": 2.0,
+    "text": "a crowned man, falling"
+   },
+   {
     "say": "player",
     "text": "Then you remember how this ends."
    },
@@ -3294,11 +3595,15 @@
    },
    {
     "say": "lady",
-    "text": "Clarent was a sword of peace, child of Camelot. You drew it in war, and the lake has taken it."
+    "text": "Peace, child of Camelot. You have done nothing wrong here."
    },
    {
     "say": "lady",
-    "text": "Take this instead. Forged for the one true king, and for no one else."
+    "text": "Clarent slipped past my reach. Some blades choose their own road, and that one has already chosen."
+   },
+   {
+    "say": "lady",
+    "text": "Its road is not yours. Take this instead. Forged for the one true king, and for no one else."
    },
    {
     "walk": "player",
@@ -3384,8 +3689,9 @@
     "wait": 0.5
    },
    {
-    "caption": "...the whisper says a name.\nIt is yours, spoken by someone who hates you.",
-    "t": 3.5
+    "memory": "whisper",
+    "t": 3.5,
+    "text": "...the whisper says a name.\nIt is yours, spoken by someone who hates you."
    },
    {
     "warp": 0.0
@@ -3471,7 +3777,28 @@
    },
    {
     "say": "mordred",
-    "text": "A peace sword, thrown away by a boy who thinks he's king."
+    "text": "So the lake spat something out. Clarent. The little king's peace sword."
+   },
+   {
+    "say": "mordred",
+    "text": "Keep it. I've no use for peace."
+   },
+   {
+    "turn": "mordred",
+    "dir": "right"
+   },
+   {
+    "walk": "mordred",
+    "path": "R",
+    "spd": 0.6
+   },
+   {
+    "sfx": "hum"
+   },
+   {
+    "bolt": "clarent",
+    "at": "mordred",
+    "t": 0.5
    },
    {
     "hide": "clarent"
@@ -3481,12 +3808,46 @@
     "item": "blade"
    },
    {
-    "flash": 0.4,
-    "col": "#ff3030"
+    "flash": 0.5,
+    "col": "#ff3030",
+    "snd": "crack",
+    "shake": 1.0
+   },
+   {
+    "memory": "bind",
+    "t": 2.2
+   },
+   {
+    "emote": "mordred",
+    "icon": "!"
    },
    {
     "say": "mordred",
-    "text": "Finders keepers, little king."
+    "text": "Get off me. Let go. LET GO!",
+    "face": "angry"
+   },
+   {
+    "swing": "mordred",
+    "snd": "whoosh"
+   },
+   {
+    "swing": "mordred",
+    "snd": "whoosh"
+   },
+   {
+    "say": "mordred",
+    "text": "...My hand won't open."
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "turn": "mordred",
+    "dir": "down"
+   },
+   {
+    "say": "mordred",
+    "text": "Fine. You want a war, sword? Then you chose the right hand."
    },
    {
     "wait": 1.0
@@ -3501,6 +3862,159 @@
    {
     "caption": "End of Chapter 1.\nMore soon.",
     "t": 5.0
+   }
+  ],
+  "n_sexton": [
+   {
+    "say": "sexton",
+    "text": "Gate's chained, lad. Has been since the dog started walking the graves."
+   },
+   {
+    "say": "sexton",
+    "text": "Father Hollis took the key down into the crypt to bless the old dead. He never came back up."
+   },
+   {
+    "say": "sexton",
+    "text": "The way down is through the church door. I'd not go myself. I'd not go for a crown."
+   }
+  ],
+  "crypt_in": [
+   {
+    "fade": "out",
+    "t": 0.6
+   },
+   {
+    "map": "crypt",
+    "at": [
+     10,
+     22
+    ],
+    "dir": "up"
+   },
+   {
+    "fade": "in",
+    "t": 0.8
+   },
+   {
+    "loc": "The Crypt of St. Aldhelm"
+   },
+   {
+    "say": "player",
+    "text": "Cold. And something down here is still breathing."
+   },
+   {
+    "hint": "Step back onto the stair to leave. The fire here is safe."
+   }
+  ],
+  "crypt_out": [
+   {
+    "fade": "out",
+    "t": 0.5
+   },
+   {
+    "map": "britannia",
+    "at": [
+     33,
+     125
+    ],
+    "dir": "down"
+   },
+   {
+    "fade": "in",
+    "t": 0.6
+   }
+  ],
+  "priest": [
+   {
+    "cam": [
+     10,
+     3
+    ]
+   },
+   {
+    "place": "priest",
+    "at": [
+     10,
+     2
+    ],
+    "dir": "down"
+   },
+   {
+    "flash": 0.3,
+    "col": "#b0c0ff",
+    "snd": "hum"
+   },
+   {
+    "say": "priest",
+    "text": "Another one come for the key. They all come for the key."
+   },
+   {
+    "say": "player",
+    "text": "Father Hollis? The sexton is waiting for you."
+   },
+   {
+    "say": "priest",
+    "text": "Hollis is a name. I was a name once. Now I am the door, and the door stays shut.",
+    "face": "angry"
+   },
+   {
+    "battle": 13,
+    "flag": "beat_priest"
+   },
+   {
+    "cam": [
+     10,
+     3
+    ]
+   },
+   {
+    "fall": "priest"
+   },
+   {
+    "wait": 0.6
+   },
+   {
+    "say": "priest",
+    "text": "...Light. I can see the light again. Take it, boy. Tell them I'm sorry.",
+    "face": "sad"
+   },
+   {
+    "hide": "priest"
+   },
+   {
+    "flash": 0.4,
+    "col": "#fff2b0",
+    "snd": "chime"
+   },
+   {
+    "caption": "You found the north gate key.",
+    "t": 2.0
+   },
+   {
+    "set": "crypt_open"
+   },
+   {
+    "fade": "out",
+    "t": 1.0
+   },
+   {
+    "map": "britannia",
+    "at": [
+     26,
+     108
+    ],
+    "dir": "up"
+   },
+   {
+    "fade": "in",
+    "t": 1.0
+   },
+   {
+    "say": "player",
+    "text": "The chain's off. North, then. The moors."
+   },
+   {
+    "save": true
    }
   ]
  }

@@ -19,7 +19,7 @@ const HIT_GAP := 0.12
 const P_MAX := 100
 const E_MAX := 260
 const SHIELD_MAX := 4
-const SWIPE_DIST := 70.0
+const SWIPE_DIST := 40.0
 const CATCH_OUT := 0.25   # blade flight to enemy
 const CATCH_TARGET := 0.8 # when it reaches Arthur again
 const CATCH_TIME := 1.0
@@ -181,7 +181,7 @@ func _process(delta: float) -> void:
 		S.P_RING:
 			if pending:
 				pend_age += delta
-				if pend_age > 0.15:
+				if pend_age > 0.4:
 					pending = false
 					tap_attack(press_t)
 			elif t > RING_TIME:
@@ -356,6 +356,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventScreenTouch:
 		return
 	if not event.pressed:
+		# Fast flicks can skip drag events, so check distance on release too.
+		var rd: Vector2 = event.position - touch_start
+		if not swipe_done and rd.length() > SWIPE_DIST:
+			swipe_done = true
+			on_swipe(rd)
 		swipe_done = true
 		if pending:
 			pending = false

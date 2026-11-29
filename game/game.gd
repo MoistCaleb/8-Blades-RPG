@@ -7,6 +7,7 @@ static var npc_pos := {}                 # id -> Vector2i
 static var resume := {}                  # {"scene": id, "i": step} to continue after a battle
 static var foe := -2                     # battle request: -1 training, >=0 enemy index, -2 none
 static var loaded := false
+static var booted := false               # title screen dismissed this launch
 static var map := ""                     # current overworld map id
 
 

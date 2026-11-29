@@ -18,7 +18,9 @@ var dlg: Dialogue
 var font: Font
 var clock := 0.0
 var menu := ""            # "" | "first" (first-launch sync offer) | "settings" | "restart" (confirm)
-var sync_ms := -1         # saved audio delay, -1 = never synced
+var sync_ms := 0          # saved audio delay
+var synced := false
+var boot_cold := false
 const GEAR := Rect2(636, 20, 64, 64)
 const BTN_A := Rect2(160, 640, 400, 90)
 const BTN_B := Rect2(160, 760, 400, 90)
@@ -92,10 +94,23 @@ func _ready() -> void:
 	cf.load("user://sync.cfg")
 	if cf.has_section_key("audio", "lat2"):
 		sync_ms = int(cf.get_value("audio", "lat2") * 1000)
+		synced = true
+	boot_cold = cold
+	if not Game.booted:
+		menu = "title"   # first tap also unlocks web audio
+		return
+	boot()
+
+
+func boot() -> void:
+	var cold := boot_cold
+	var started: bool = Game.flags.get("started", false)
+	var cf := ConfigFile.new()
+	cf.load("user://sync.cfg")
 	if not cf.get_value("game", "sync_offered", false):
 		cf.set_value("game", "sync_offered", true)
 		cf.save("user://sync.cfg")
-		if sync_ms < 0:
+		if not synced:
 			menu = "first"
 			return   # intro runs after the offer (Later) or on return from sync
 	if not Game.resume.is_empty():
@@ -408,6 +423,13 @@ func restart_story() -> void:
 
 
 func menu_tap(p: Vector2) -> void:
+	if menu == "title":
+		Game.booted = true
+		menu = ""
+		play("chime", -6.0)
+		boot()
+		queue_redraw()
+		return
 	if menu == "restart" and BTN_A.has_point(p):
 		restart_story()
 	elif BTN_A.has_point(p) and menu != "restart":
@@ -678,9 +700,16 @@ func button(r: Rect2, label: String) -> void:
 
 
 func draw_menu() -> void:
+	if menu == "title":
+		draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(0.05, 0.05, 0.1))
+		draw_string(font, Vector2(0, 520), "8 BLADES", HORIZONTAL_ALIGNMENT_CENTER, 720, 96, Color(0.95, 0.85, 0.5))
+		draw_string(font, Vector2(0, 590), "(placeholder title)", HORIZONTAL_ALIGNMENT_CENTER, 720, 24, Color(0.5, 0.5, 0.6))
+		var a := 0.5 + 0.5 * sin(clock * 3.0)
+		draw_string(font, Vector2(0, 860), "Tap to start", HORIZONTAL_ALIGNMENT_CENTER, 720, 36, Color(1, 1, 1, a))
+		return
 	draw_rect(Rect2(-2000, -2000, 5000, 5000), Color(0, 0, 0, 0.75))
 	var title := "Settings"
-	var body := "Audio sync: " + (("%d ms" % sync_ms) if sync_ms >= 0 else "not set") + "\nProgress saves automatically."
+	var body := "Audio sync: " + (("%d ms" % sync_ms) if synced else "not set") + "\nProgress saves automatically."
 	if menu == "restart":
 		title = "Restart the story?"
 		body = "Your progress will be erased.\n(Audio sync is kept.)"
@@ -976,7 +1005,8 @@ func sample(id: String, t: float, k: float, st: Array) -> float:
 			return (sin(TAU * 110.0 * t) + sin(TAU * 113.0 * t) + sin(TAU * 55.0 * t) * 0.8) * 0.18 * e * (0.8 + 0.2 * sin(TAU * 0.5 * t))
 		"rain":
 			st[0] += (n - st[0]) * 0.5
-			return (n - st[0]) * 0.45
+			st[1] += ((n - st[0]) - st[1]) * 0.4
+			return st[1] * 0.12
 		"water":
 			st[0] += (n - st[0]) * 0.03
 			return st[0] * 3.0 * (0.7 + 0.3 * sin(TAU * 0.5 * t))

@@ -55,6 +55,7 @@ var broken_turns := 0
 var strikes: Array = []     # enemy turn: {b, kind, fake, done, locked, ann}
 var lunge := 0.0            # enemy lunge pose timer
 var lunge_fake := false
+var lunge_side := 0.0       # side the attack came from
 var dodged_flash := 0.0
 var dodge_dir := -1.0
 var thrown := -1            # blade lodged in the enemy (-1 = none)
@@ -264,9 +265,11 @@ func _process(delta: float) -> void:
 					s.done = true  # the fake pulls back just before the beat
 					lunge = 0.3
 					lunge_fake = true
+					lunge_side = -s.dir
 				elif not s.fake and not e_pending and h > s.b + ATTACKS[s.kind][2]:
 					s.done = true
 					take_hit(s.kind)
+					lunge_side = -s.dir
 					if state != S.E_TURN:
 						break
 			if state == S.E_TURN and next_strike() == null and h > strikes[-1].b + 0.7:
@@ -420,6 +423,7 @@ func enemy_input(dir: float) -> void:
 	s.done = true
 	lunge = 0.25
 	lunge_fake = false
+	lunge_side = -s.dir
 	if dir == 0.0:
 		if absf(d) <= PERFECT:
 			parry()
@@ -686,9 +690,11 @@ func _draw() -> void:
 	elif lunge > 0.0:
 		ec = Color(0.8, 0.45, 0.2) if lunge_fake else Color(0.9, 0.2, 0.2)
 		ep.y += (25.0 if lunge_fake else 40.0) * lunge / 0.25
+		ep.x += lunge_side * 70.0 * minf(lunge / 0.25, 1.0)
 	elif ns != null and ns.b - h < 1.0:
-		ec = ec.lerp(Color(0.6, 0.1, 0.1), clampf(1.0 - (ns.b - h), 0, 1))
-		ep.x += sin(t * 60.0) * 3.0
+		var wk := clampf(1.0 - (ns.b - h), 0, 1)
+		ec = ec.lerp(Color(0.6, 0.1, 0.1), wk)
+		ep.x += sin(t * 60.0) * 3.0 - ns.dir * 70.0 * wk  # winds up toward the attack side
 	ep.y -= e_kb
 	if e_flash > 0.0:
 		ec = ec.lerp(Color(1, 1, 1), e_flash / 0.1)
@@ -734,7 +740,8 @@ func _draw() -> void:
 			var dd: float = nt[0] - h
 			if dd < 0.0 or dd > 2.0:
 				continue
-			for sd in [-1.0, 1.0]:
+			# Enemy notes come only from the side the attack comes from (opposite the dodge).
+			for sd in ([-1.0, 1.0] if nt[2] == 0 else [-nt[3]]):
 				var np := HIT + Vector2(sd * (R_TARGET + dd * LANE_PX), 0)
 				var c: Color = nt[1]
 				match nt[2]:
@@ -773,6 +780,13 @@ func _draw() -> void:
 	elif thrown != -1:
 		draw_circle(lodge, 34 + sin(t * 8.0) * 4.0, Color(BLADES[thrown].col, 0.35))
 		sword(lodge, -2.2, BLADES[thrown].col, 1.3)
+
+	# Enemy slash sweeping in from the attack side
+	if lunge > 0.0 and not lunge_fake:
+		var sk := 1.0 - lunge / 0.25
+		var x0 := 360.0 + lunge_side * 300.0
+		var x1 := lerpf(x0, 360.0 - lunge_side * 200.0, sk)
+		draw_line(Vector2(x0, ARTHUR_POS.y - 60), Vector2(x1, ARTHUR_POS.y - 20), Color(1, 0.3, 0.3, 1.0 - sk), 10)
 
 	# Arthur
 	var ap := ARTHUR_POS

@@ -219,9 +219,13 @@ func _ready() -> void:
 			calibrated = true
 		tut_done = cf.get_value("game", "tut", false)
 	from_world = Game.foe != -2
-	if from_world and not Game.flags.has("excalibur"):
-		blades = [CLARENT]  # chapter 1 and before: Arthur only has Clarent
-		weak = [CLARENT.el]
+	if from_world:
+		# Story fights: only the blades Arthur has earned (each one's story flag is its lowercase name)
+		blades = DEMO_BLADES.filter(func(b): return Game.flags.has(String(b.name).to_lower()))
+		if blades.is_empty():
+			blades = [CLARENT]  # chapter 1 and before: Clarent only
+		if blades.size() == 1:
+			weak = [blades[0].el]
 	if Game.foe == -3:   # opened from world settings: go straight to the sync screen
 		state = S.CALIB
 	for i in 6:
@@ -317,11 +321,9 @@ func start_fight() -> void:
 
 
 func new_weak() -> void:
-	if blades.size() == 1:
-		weak = [blades[0].el]
-		return
-	var opts := ["light", "wind", "fire"]
-	opts.erase(weak[0])
+	var opts: Array = blades.map(func(b): return b.el)
+	if opts.size() > 1:
+		opts.erase(weak[0])
 	weak = [opts.pick_random()]
 
 
@@ -646,7 +648,7 @@ func dodge(dir: float) -> void:
 
 
 func win(s: Dictionary) -> float:
-	return ATTACKS[s.kind][2] + (0.12 if blade == 1 else 0.0)  # Kusanagi: wider windows
+	return ATTACKS[s.kind][2] + (0.12 if blades[blade].name == "Kusanagi" else 0.0)  # Kusanagi: wider windows
 
 
 func hurt_enemy(dmg: int) -> void:

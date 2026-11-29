@@ -43,6 +43,77 @@
    "name": "",
    "col": "#c8ccd8",
    "kind": "sword"
+  },
+  "rebel": {
+   "name": "Rebel",
+   "col": "#7a3a2a"
+  },
+  "captain": {
+   "name": "Rebel Captain",
+   "col": "#8a1e1e"
+  },
+  "fire": {
+   "name": "",
+   "col": "#e07020",
+   "kind": "fire"
+  },
+  "merlin_hat": {
+   "name": "",
+   "col": "#4a5aa0",
+   "kind": "hat"
+  },
+  "guard": {
+   "name": "Gate Guard",
+   "col": "#5a6a7a"
+  },
+  "elder": {
+   "name": "Elder Wenna",
+   "col": "#7a6a5a"
+  },
+  "smith": {
+   "name": "Smith",
+   "col": "#4a3a30"
+  },
+  "widow": {
+   "name": "Widow",
+   "col": "#3a3a4a"
+  },
+  "child": {
+   "name": "Pip",
+   "col": "#a07040"
+  },
+  "monk": {
+   "name": "Brother Aed",
+   "col": "#6a5a3a"
+  },
+  "shuck": {
+   "name": "Black Shuck",
+   "col": "#15151c",
+   "kind": "dog"
+  },
+  "redcap": {
+   "name": "Redcap",
+   "col": "#a01818"
+  },
+  "gog": {
+   "name": "Gogmagog",
+   "col": "#6b6250",
+   "kind": "giant"
+  },
+  "lady": {
+   "name": "Lady of the Lake",
+   "col": "#a8c8e8",
+   "glow": "#ffffff"
+  },
+  "scabbard": {
+   "name": "",
+   "col": "#7a5030",
+   "kind": "scabbard"
+  },
+  "mordred": {
+   "name": "???",
+   "col": "#2a1a2a",
+   "glow": "#ff3030"
   }
  },
  "maps": {
@@ -234,7 +305,13 @@
      "if": "!met_wanderer"
     }
    ],
-   "amb": "wind"
+   "amb": "wind",
+   "restart": [
+    {
+     "if": "departed",
+     "scene": "ch1_start"
+    }
+   ]
   },
   "vision": {
    "player": "arthur",
@@ -277,6 +354,623 @@
      "hidden": true
     }
    }
+  },
+  "britannia": {
+   "player": "arthur",
+   "bg": "#1a2a1c",
+   "amb": "wind",
+   "tiles": [
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^.^^^^^.^^^.^^^^^...^^^^.^^^^^^^^^^^",
+    "^^^^^^^^^^^^.............O..........O^^^^^^^^^^^",
+    "^^^^^^^^^^^^................O.O....O.^^^^^^^^^^^",
+    "^^^^^^^^^^^^........................O^^^^^^^^^^^",
+    "^^^^^^^^^^^^O........................^^^^^^^^^^^",
+    "^^^^^^^^^^^^.....O.................O.^^^^^^^^^^^",
+    "^^^^^^^^^^^^..........,,,,,..........^^^^^^^^^^^",
+    "^^^^^^^^^^^^....O.....,,,,,.........O^^^^^^^^^^^",
+    "^^^^^^^^^^^^..OO......,,,,,O.........^^^^^^^^^^^",
+    "^^^^^^^^^^^^..........,,,,,..........^^^^^^^^^^^",
+    "^^^^^^^^^^^^..........,,,,,..........^^^^^^^^^^^",
+    "^^^^^^^^^^^^..........,,,,,..........^^^^^^^^^^^",
+    "^^^^^^^^^^^^..........,,,,,...O.....O.^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^..,,,............^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^..,,,,,,,,,,,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^............,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^...........,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^..........,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^..,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^..,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^..,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^...............,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^................,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^................,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^..,,,,,,,,,,,,,,,,,..^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^..,,,................^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^..,,,................^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^..,,,...............^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^..,,,..^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^..,,,..^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^...,,,....^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^....,,,....^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmm,,,mmmm^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmOm,,,mmOm^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mOmm,,,mmmm^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmm,,,mmmm^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmm,,,mmmm^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmm,,,mmmO^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^XXXX,,,XXmX^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^Xmmm,,,mmmX^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^Xmmm,,,mmmX^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^Xmmm,,,mmmX^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^Xmmm,,,mmmX^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^Xmmm,,,mmmX^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^Xmmm,,,mmmX^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^Xmmm,,,mmmmmmmOmm^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^XXXX,,,mmXXmmmmmmm^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmm,,,mmmmmmmmmOmmm^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmm,,,mmmmOmmmmOmmmO^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmm,,,mmmmOmmmmmOmmm^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmO,,,,,,,,,,,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^mmmmmmmmmmmmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^mmmmmmmmmmmmm,,,mmOm^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^mmmmmOmmmmmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^mmOmmmmmmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^mOmmmmmmmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^^^^mmmmmmmmmmmmmOmmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^^^mmmmmmmmmmmmmmmmmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^mmmmmmmmmmmmmmmmmmmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^^mmmmmmmmmmmmmmmOmmmmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^mOmmOmmmmmmmmmmmmmmOmm,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,,,,,,,,,,,,,,,,,,,mmmm^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,mmmmmmmmmmmmmmOmmmmmOm^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,mmmmmmmmmmmmmmmmmmmmmm^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,mmmmmmmmmmmmmmmmmmmmm^^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,mmmmmmmmmmmmmmmmmmm^^^^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,mmmmmmmmmmmmmmmmmmm^^^^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,mmmm^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,mmmm^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^mmmm,,,Ommm^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "^^^^^^^mOmm,,,mmmmmmmmmmmmmmmmmmmmmmmmmOmmm^^^^^",
+    "^^^^^^^mmmm,,,mmmmmmmmOmmmmmmmmmmmmmmmmmmmmm^^^^",
+    "^^^^^^^mmmm,,,mmmOmmmmmmmmmmmmmmmmmmOmmmmmmmm^^^",
+    "^^^^^^^mmmm,,,mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm^^^",
+    "^^^^^^^mmmm,,,mmmmmmmmmmmmmmmmmOmmmmmmmmmmOmmm^^",
+    "^^^^^^^mmmm,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,mmmm^^",
+    "^^^^^^^mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm,,,mOmm^^",
+    "^^^^^^^mmmmmmmmmmmmmmmmmmOmmmmmmmmmmmmm,,,mmmm^^",
+    "^^^^^^^^mmmmmmmmmmOmmmmmmmmmmmmmmmmmmmm,,,mmmm^^",
+    "^^^^^^^^^mmmmmmmmmmmmmmmmmmmmmmmmmOmmmm,,,mmmm^^",
+    "^^^^^^^^^^mmmmmmmmmmmmmmmmmmmmmmOmmmmOm,,,mmmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^^mmmmmmmmmmmmmm,,,mOmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^^mmmmmmmmmmmmmmm,,,mmmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^^^mmmmmmmmmmmmmmmm,,,mmmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^^mmmmmmmmmmmmmmmmm,,,mmmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmmmmmmmmmmmmmmmmm,,,mmmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmmm,,,,,,,,,,,,,,,,,mOmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmmmmmmmmmmmmmmmmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmmmmOmmmmmmOmmmmm^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmOmmmmmmmmmmmmm^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmmmmmmmOmmmmmm^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmmmmmmmmmmmmm^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmOm,,,mOmm^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^mmmm,,,mmmm^^^^^^^^^^^^^^^^",
+    "^^^^^^^^^^^^^^^^^^^^^mOmm,,,mmmm^^^^^^^^^^^^^^^^",
+    "#####################;;;;,,,;;;;################",
+    "######XXXXXXXXXXXXXXXXXXX,,,XXXXXXXXXXX#########",
+    "######X;;;;;;;;;;;;;;;;;;,,,;;;;;;;;;;X#########",
+    "######X;;;;;;;;;;;;;;;;;;,,,;;;;;;;;;;X#########",
+    "######X;;+;;+;;+;;+;;+;;;,,,;;+;;+;;+;X#########",
+    "######X;;;;;;;;;;;;;;;;;;,,,;;;;;;;;;;X#########",
+    "######X;;;;;;;;;;;;;;;;;;,,,;;;;;;;;;;X#########",
+    "######X;;;;;;,,,,,,,,,,,,,,,;;+;;+;;+;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;;;;;;;;;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;;;;;;;;;X#########",
+    "######X;;+;;;,,,;;+;;+;;+;;+;;XXXXXXX;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;XXXXXXX;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;XXXXXXX;X#########",
+    "######X;;+;;+,,,;;+;;+;;+;;+;;XXXXXXX;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;XXXXXXX;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;XXXXXXX;X#########",
+    "######X;;;;;+,,,;;+;;+;;+;;+;;XXXXXXX;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;XXXXXXX;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;XXX,XXX;X#########",
+    "######X;;+;;+,,,;;+;;+;;+;;+;;+;;+;;+;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;;;;;;;;;X#########",
+    "######X;;;;;;,,,;;;;;;;;;;;;;;;;;;;;;;X#########",
+    "######X;;;;;+,,,;;+;;+;;;;;+;;+;;;;;+;X#########",
+    "######X;;;;;;,,,,,,,,,,,,,,,,,,,;;;;;;X#########",
+    "######X;;;;;;;;;;;;;;;;;;;;;;,,,;;;;;;X#########",
+    "######X;;+;;+;;+;;+;;+;;+;;+;,,,;+;;;;X#########",
+    "######X;;;;;;;;;;;;;;;;;;;;;;,,,;;;;;;X#########",
+    "######X;;;;;;;;;;;;;;;;;;;;;;,,,;;;;;;X#########",
+    "######XXXXXXXXXXXXXXXXXXXXXXX,,,XXXXXXX#########",
+    "###########################;;,,,;;##############",
+    "###########################..,,,..##############",
+    "###########################..,,,..##############",
+    "###########################..,,,..##############",
+    "######YYYYYYYYYYYYYYYYYYYYYYY,,,YYYYYYYYY#######",
+    "######Y......................,,,........Y#######",
+    "######Y......................,,,........Y#######",
+    "######Y..HHH...HHH...........,,,........Y#######",
+    "######Y..HHH...HHH...........,,,..HHH...Y#######",
+    "######Y......................,,,..HHH...Y#######",
+    "######Y......................,,,........Y#######",
+    "######Y.FFFFFFFFFFF..........,,,........Y#######",
+    "######Y..CCCCCCCCC...........,,,........Y#######",
+    "######Y..CCCCCCCCC........QA.,,,........Y#######",
+    "######Y..CCCCCCCCC...........,,,........Y#######",
+    "######Y..CCCCCCCCC...........,,,........Y#######",
+    "######Y..CCCCCCCCC...........,,,........Y#######",
+    "######Y..CCCCCCCCC...........,,,........Y#######",
+    "######Y.FFFFFFFFFFF..,,,,,,,,,,,........Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y..HHH.........,,,...........HHH..Y#######",
+    "######Y..HHH.........,,,...........HHH..Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y.......HHH....,,,.........HHH....Y#######",
+    "######Y.......HHH....,,,.........HHH....Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y..............,,,................Y#######",
+    "######Y..............,,,................Y#######",
+    "######YYYYYYYYYYYYYYY,,,YYYYYYYYYYYYYYYYY#######",
+    "###################..,,,..######################",
+    "###################..,,,..######################",
+    "###################..,,,..######################",
+    "###################..,,,.K######################",
+    "###################..,,,..######################",
+    "###################..,,,T.######################",
+    "###################..,,,..######################",
+    "###################..,,,T...........############",
+    "###################..,,,.............###########",
+    "###################..,,,............T.##########",
+    "###################..,,,,,,,,,,,,,,,..##########",
+    "###################..T.........TT,,,..##.#######",
+    "###################...........T..,,,.....T.#####",
+    "####################.............,,,........####",
+    "###############################K.,,,.T......####",
+    "###############################..,,,........####",
+    "###############################.K,,,....T..#####",
+    "########...............T.........,,,..##.#######",
+    "#######..K..............T........,,,..##########",
+    "######....................K.T..K.,,,T.##########",
+    "######..,,,,,,,,,,,,,,,,,,,,,,,,,,,,..##########",
+    "####T#..,,,..T............KT.........###########",
+    "##.T....,,,......K....................##########",
+    "##.....T,,,..................T......############",
+    "##......,,.......###############################",
+    "####.#..,,......T###############################",
+    "######..,,.......###############################",
+    "######..,,,.....################################",
+    "######..,,,..............K######################",
+    "######..,,,........T.....T..####################",
+    "######..,,,................T####################",
+    "######..,,,,,,,,,,,,,,,,,,..####################",
+    "######..............T..,,,..####################",
+    "#######....T...........,,,..####################",
+    "########...............,,,..####################",
+    "#####################..,,,..####################",
+    "#####################..,,,..####################",
+    "#####################..,,,..####################",
+    "#####################..,,,T.####################",
+    "#####################..,,,..####################",
+    "#####################..,,,..####################",
+    "#####################..,,,..####################",
+    "#####################..,,,.K####################",
+    "#####################.......####################"
+   ],
+   "npcs": {
+    "r_w1": {
+     "char": "rebel",
+     "at": [
+      18,
+      199
+     ],
+     "foe": 3,
+     "dir": "left",
+     "patrol": "LLLLLLLRRRRRRR"
+    },
+    "r_w2": {
+     "char": "rebel",
+     "at": [
+      30,
+      186
+     ],
+     "foe": 4,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
+    "r_w3": {
+     "char": "rebel",
+     "at": [
+      28,
+      178
+     ],
+     "foe": 3,
+     "dir": "right",
+     "patrol": "RRRRRLLLLL"
+    },
+    "r_c1": {
+     "char": "rebel",
+     "at": [
+      20,
+      126
+     ],
+     "foe": 5,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
+    "r_m1": {
+     "char": "rebel",
+     "at": [
+      37,
+      92
+     ],
+     "foe": 5,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
+    "r_m2": {
+     "char": "rebel",
+     "at": [
+      22,
+      86
+     ],
+     "foe": 4,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
+    "r_m3": {
+     "char": "rebel",
+     "at": [
+      13,
+      76
+     ],
+     "foe": 3,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
+    "r_m4": {
+     "char": "captain",
+     "at": [
+      24,
+      70
+     ],
+     "foe": 6,
+     "dir": "right",
+     "patrol": "RRRRRRLLLLLL"
+    },
+    "r_m5": {
+     "char": "rebel",
+     "at": [
+      27,
+      62
+     ],
+     "foe": 5,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
+    "r_k1": {
+     "char": "captain",
+     "at": [
+      28,
+      32
+     ],
+     "foe": 6,
+     "dir": "right",
+     "patrol": "RRRRRLLLLL"
+    },
+    "r_k2": {
+     "char": "rebel",
+     "at": [
+      34,
+      26
+     ],
+     "foe": 4,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "fire1": {
+     "char": "fire",
+     "at": [
+      13,
+      192
+     ],
+     "talk": "rest"
+    },
+    "fire2": {
+     "char": "fire",
+     "at": [
+      25,
+      158
+     ],
+     "talk": "rest"
+    },
+    "fire3": {
+     "char": "fire",
+     "at": [
+      24,
+      43
+     ],
+     "talk": "rest"
+    },
+    "hat": {
+     "char": "merlin_hat",
+     "at": [
+      3,
+      190
+     ],
+     "talk": "hint_hat",
+     "show": "!seen_hat"
+    },
+    "ko1": {
+     "char": "rebel",
+     "at": [
+      41,
+      182
+     ],
+     "talk": "hint_ko",
+     "down": true
+    },
+    "ko2": {
+     "char": "rebel",
+     "at": [
+      38,
+      98
+     ],
+     "talk": "hint_ko2",
+     "down": true
+    },
+    "gate": {
+     "char": "guard",
+     "at": [
+      24,
+      166
+     ],
+     "dir": "down",
+     "talk": "n_gate"
+    },
+    "elder": {
+     "char": "elder",
+     "at": [
+      16,
+      160
+     ],
+     "talk": "n_elder"
+    },
+    "smith": {
+     "char": "smith",
+     "at": [
+      27,
+      148
+     ],
+     "talk": "n_smith"
+    },
+    "widow": {
+     "char": "widow",
+     "at": [
+      11,
+      154
+     ],
+     "talk": "n_widow"
+    },
+    "child": {
+     "char": "child",
+     "at": [
+      31,
+      160
+     ],
+     "talk": "n_child"
+    },
+    "monk": {
+     "char": "monk",
+     "at": [
+      34,
+      145
+     ],
+     "talk": "n_monk"
+    },
+    "north": {
+     "char": "guard",
+     "at": [
+      32,
+      139
+     ],
+     "dir": "down",
+     "talk": "n_north"
+    },
+    "shuck": {
+     "char": "shuck",
+     "at": [
+      14,
+      113
+     ],
+     "hidden": true
+    },
+    "redcap": {
+     "char": "redcap",
+     "at": [
+      20,
+      49
+     ],
+     "hidden": true
+    },
+    "gog": {
+     "char": "gog",
+     "at": [
+      24,
+      11
+     ],
+     "show": "!gog_down"
+    },
+    "merlin": {
+     "char": "merlin",
+     "at": [
+      12,
+      20
+     ],
+     "hidden": true
+    }
+   },
+   "triggers": [
+    {
+     "y": 120,
+     "scene": "shuck",
+     "if": "!beat_shuck"
+    },
+    {
+     "y": 52,
+     "scene": "redcap",
+     "if": "!beat_redcap"
+    },
+    {
+     "y": 19,
+     "scene": "gog1",
+     "if": "!gog_down"
+    }
+   ],
+   "regions": [
+    {
+     "y": [
+      171,
+      212
+     ],
+     "name": "The Homestead Woods",
+     "amb": "wind"
+    },
+    {
+     "y": [
+      135,
+      170
+     ],
+     "name": "Hollin, the holdout",
+     "amb": "wind"
+    },
+    {
+     "y": [
+      105,
+      134
+     ],
+     "name": "St. Aldhelm's Churchyard",
+     "weather": "rain",
+     "tint": "#0a103070",
+     "amb": "rain"
+    },
+    {
+     "y": [
+      40,
+      104
+     ],
+     "name": "The Barrow Moors",
+     "weather": "fog",
+     "tint": "#30304020",
+     "amb": "wind"
+    },
+    {
+     "y": [
+      0,
+      39
+     ],
+     "name": "Cliffs of Gogmagog",
+     "weather": "fog",
+     "tint": "#20304030",
+     "amb": "water"
+    }
+   ],
+   "start": [
+    24,
+    209
+   ]
+  },
+  "lake": {
+   "player": "arthur",
+   "bg": "#20303a",
+   "amb": "water",
+   "regions": [
+    {
+     "y": [
+      0,
+      9
+     ],
+     "weather": "fog",
+     "tint": "#c0d0e040"
+    }
+   ],
+   "tiles": [
+    "~~~~~~~~~~~",
+    "~~~~~~~~~~~",
+    "~~~~~~~~~~~",
+    "~~~~sss~~~~",
+    "~ssssssss~~",
+    "sssssssssss",
+    "___________",
+    "^^___._^^^^",
+    "^^^^^^^^^^^"
+   ],
+   "npcs": {
+    "merlin": {
+     "at": [
+      3,
+      6
+     ],
+     "hidden": true
+    },
+    "lady": {
+     "at": [
+      5,
+      3
+     ],
+     "hidden": true
+    },
+    "scabbard": {
+     "at": [
+      7,
+      6
+     ],
+     "hidden": true
+    },
+    "mordred": {
+     "at": [
+      9,
+      5
+     ],
+     "hidden": true
+    },
+    "clarent": {
+     "at": [
+      6,
+      4
+     ],
+     "hidden": true
+    }
+   },
+   "restart": [
+    {
+     "if": "!ch1_done",
+     "scene": "lake"
+    }
+   ]
   }
  },
  "scenes": {
@@ -2061,14 +2755,19 @@
     "set": "departed"
    },
    {
-    "caption": "End of the prologue.\nMore soon.",
-    "t": 4.55
+    "goto": "ch1_start"
+   }
+  ],
+  "ch1_start": [
+   {
+    "fade": "out",
+    "t": 0
    },
    {
-    "map": "forest",
+    "map": "britannia",
     "at": [
-     5,
-     20
+     24,
+     209
     ],
     "dir": "up"
    },
@@ -2077,8 +2776,731 @@
     "item": "blade"
    },
    {
+    "caption": "Chapter 1\nBritannia",
+    "big": true,
+    "t": 3.5
+   },
+   {
     "fade": "in",
-    "t": 1.25
+    "t": 1.5
+   },
+   {
+    "loc": "The Homestead Woods"
+   },
+   {
+    "say": "player",
+    "text": "North, then. Toward the lake, and whatever it remembers."
+   },
+   {
+    "hint": "Rebels walk these woods. Touch one and you fight. Rest at stone fire rings."
+   }
+  ],
+  "rest": [
+   {
+    "rest": true
+   },
+   {
+    "emote": "player",
+    "icon": "~"
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "caption": "You rest by the fire.\nThe road ahead stirs again.",
+    "t": 2.2
+   }
+  ],
+  "hint_hat": [
+   {
+    "say": "player",
+    "text": "A hat. Pointed. Wet with dew, like someone was wearing it a moment ago."
+   },
+   {
+    "say": "player",
+    "text": "...Hello?"
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "set": "seen_hat"
+   },
+   {
+    "hide": "hat"
+   },
+   {
+    "say": "player",
+    "text": "Gone. Must have been the wind."
+   }
+  ],
+  "hint_ko": [
+   {
+    "say": "player",
+    "text": "A rebel scout. Out cold, singed at the edges."
+   },
+   {
+    "say": "player",
+    "text": "Something hit him. Something that crackles."
+   }
+  ],
+  "hint_ko2": [
+   {
+    "say": "player",
+    "text": "Another one, flat on the heather. Smells like a thunderstorm."
+   },
+   {
+    "say": "player",
+    "text": "Either I have a guardian, or a very strange rival."
+   }
+  ],
+  "n_gate": [
+   {
+    "say": "gate",
+    "text": "Stop! ...You're not one of theirs. Get inside, quick."
+   },
+   {
+    "say": "gate",
+    "text": "Hollin's the last village that still flies the old banner. Sixteen years we've held."
+   },
+   {
+    "say": "gate",
+    "text": "The rebels call it a rebellion. We call it what happened the night the king fell."
+   }
+  ],
+  "n_elder": [
+   {
+    "say": "elder",
+    "text": "A sword on your back and the king's eyes. Hmph. I'm too old to believe in omens."
+   },
+   {
+    "say": "elder",
+    "text": "But if you're going north, listen. The churchyard of St. Aldhelm's isn't empty at night."
+   },
+   {
+    "say": "elder",
+    "text": "A black dog walks there in storms. Watch for the lightning. It shows you where he is."
+   },
+   {
+    "say": "elder",
+    "text": "And when he growls, the sound tells you which side he'll come from."
+   }
+  ],
+  "n_smith": [
+   {
+    "say": "smith",
+    "text": "Rebel spears are cheap pine. Break their guard and they fold."
+   },
+   {
+    "say": "smith",
+    "text": "Their captains are another matter. Red sashes. Don't trade blows, wait for the opening."
+   }
+  ],
+  "n_widow": [
+   {
+    "say": "widow",
+    "text": "My husband went to the border tower to bring back stone for the wall."
+   },
+   {
+    "say": "widow",
+    "text": "There's a thing there now. Small. A red cap. They say it dyes it in what it kills."
+   },
+   {
+    "say": "widow",
+    "text": "If you bleed, it gets stronger. Don't let it touch you."
+   }
+  ],
+  "n_child": [
+   {
+    "say": "child",
+    "text": "Did you know there's a GIANT at the cliffs? A real one!"
+   },
+   {
+    "say": "child",
+    "text": "Gogmagog. He throws rocks at the gulls. Mum says he's older than Britannia."
+   },
+   {
+    "say": "child",
+    "text": "Can you kill him? Can I watch?"
+   }
+  ],
+  "n_monk": [
+   {
+    "say": "monk",
+    "text": "Beyond the cliffs lies a lake no map agrees on. The mist never lifts."
+   },
+   {
+    "say": "monk",
+    "text": "The old songs say a lady lives beneath it, keeping a blade for the rightful king."
+   },
+   {
+    "say": "monk",
+    "text": "The rebels laugh at that song. They also never go near the lake."
+   }
+  ],
+  "n_north": [
+   {
+    "say": "north",
+    "text": "North gate. Past here it's the churchyard, then the moors, then the cliffs."
+   },
+   {
+    "say": "north",
+    "text": "Fog on the moors hides them. They'll jump you from it. Keep your blade loose."
+   }
+  ],
+  "shuck": [
+   {
+    "cam": [
+     14,
+     114
+    ]
+   },
+   {
+    "flash": 0.3,
+    "col": "#cfd8ff",
+    "shake": 0.4
+   },
+   {
+    "place": "shuck",
+    "at": [
+     14,
+     114
+    ],
+    "dir": "down"
+   },
+   {
+    "wait": 0.6
+   },
+   {
+    "emote": "player",
+    "icon": "!"
+   },
+   {
+    "say": "player",
+    "text": "The black dog. The elder wasn't lying."
+   },
+   {
+    "hide": "shuck"
+   },
+   {
+    "flash": 0.25,
+    "col": "#cfd8ff"
+   },
+   {
+    "wait": 0.4
+   },
+   {
+    "place": "shuck",
+    "at": [
+     15,
+     117
+    ],
+    "dir": "player"
+   },
+   {
+    "sfx": "thud"
+   },
+   {
+    "battle": 0,
+    "flag": "beat_shuck"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "hide": "shuck"
+   },
+   {
+    "say": "player",
+    "text": "He's gone. Like smoke through the gravestones."
+   },
+   {
+    "save": true
+   }
+  ],
+  "redcap": [
+   {
+    "cam": [
+     20,
+     49
+    ]
+   },
+   {
+    "place": "redcap",
+    "at": [
+     20,
+     49
+    ],
+    "dir": "down"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "say": "redcap",
+    "text": "Fresh. Warm. My cap's been so dry, so long."
+   },
+   {
+    "say": "player",
+    "text": "Then it can stay that way."
+   },
+   {
+    "battle": 7,
+    "flag": "beat_redcap"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "fall": "redcap"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "hide": "redcap"
+   },
+   {
+    "say": "player",
+    "text": "Clean fight. Not a drop."
+   },
+   {
+    "save": true
+   }
+  ],
+  "gog1": [
+   {
+    "cam": "gog"
+   },
+   {
+    "zoom": 0.8
+   },
+   {
+    "shake": 0.8
+   },
+   {
+    "sfx": "thud"
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "say": "gog",
+    "text": "SMALL KING. I REMEMBER YOUR FATHER'S SMELL."
+   },
+   {
+    "say": "player",
+    "text": "Then you remember how this ends."
+   },
+   {
+    "battle": 8,
+    "flag": "gog_p1"
+   },
+   {
+    "cam": "gog"
+   },
+   {
+    "shake": 0.6
+   },
+   {
+    "say": "gog",
+    "text": "STILL STANDING? THEN BE STILL."
+   },
+   {
+    "place": "merlin",
+    "at": [
+     12,
+     20
+    ],
+    "dir": "up"
+   },
+   {
+    "bolt": "merlin",
+    "at": "gog",
+    "t": 0.6
+   },
+   {
+    "bolt": "merlin",
+    "at": "gog",
+    "t": 0.5
+   },
+   {
+    "flash": 0.4,
+    "col": "#9fd8ff",
+    "shake": 0.8
+   },
+   {
+    "say": "gog",
+    "text": "MY ANKLES. WHO?"
+   },
+   {
+    "cam": "merlin"
+   },
+   {
+    "say": "merlin",
+    "text": "Sorry I'm late. Took the scenic route. The whole scenic route, actually.",
+    "face": "happy"
+   },
+   {
+    "say": "player",
+    "text": "Merlin?! You've been following me since the woods!"
+   },
+   {
+    "say": "merlin",
+    "text": "And knocking out the ones you didn't see. Eyes on the giant, boy. He's kneeling. Go for the eyes."
+   },
+   {
+    "cam": "gog"
+   },
+   {
+    "battle": 9,
+    "flag": "gog_p2"
+   },
+   {
+    "set": "gog_eye1"
+   },
+   {
+    "flash": 0.3,
+    "col": "#ff6040",
+    "shake": 0.7
+   },
+   {
+    "say": "gog",
+    "text": "MY EYE!"
+   },
+   {
+    "battle": 10,
+    "flag": "gog_p3"
+   },
+   {
+    "cam": "gog"
+   },
+   {
+    "swing": "player"
+   },
+   {
+    "flash": 0.4,
+    "col": "#ffffff",
+    "shake": 1.0
+   },
+   {
+    "set": "gog_eye2"
+   },
+   {
+    "set": "clarent_lost"
+   },
+   {
+    "say": "player",
+    "text": "Clarent! It's stuck, I can't pull it free!"
+   },
+   {
+    "say": "gog",
+    "text": "DARK. ALL DARK."
+   },
+   {
+    "walk": "gog",
+    "path": "UU",
+    "spd": 0.5
+   },
+   {
+    "fall": "gog"
+   },
+   {
+    "wait": 0.6
+   },
+   {
+    "hide": "gog"
+   },
+   {
+    "shake": 1.2
+   },
+   {
+    "sfx": "thud"
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "set": "gog_down"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "zoom": 1.2
+   },
+   {
+    "say": "player",
+    "text": "He went over. And Clarent with him."
+   },
+   {
+    "say": "merlin",
+    "text": "Then we go down and get it. There's a goat path. Probably a goat path. Possibly a goat."
+   },
+   {
+    "fade": "out",
+    "t": 1.5
+   },
+   {
+    "map": "lake",
+    "at": [
+     5,
+     6
+    ],
+    "dir": "up"
+   },
+   {
+    "goto": "lake"
+   }
+  ],
+  "lake": [
+   {
+    "place": "merlin",
+    "at": [
+     3,
+     6
+    ],
+    "dir": "up"
+   },
+   {
+    "fade": "in",
+    "t": 1.5
+   },
+   {
+    "loc": "The Misty Lake"
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "say": "player",
+    "text": "No giant. No Clarent. Just mist."
+   },
+   {
+    "place": "lady",
+    "at": [
+     5,
+     3
+    ],
+    "dir": "down"
+   },
+   {
+    "flash": 0.6,
+    "col": "#e8f4ff",
+    "snd": "pop"
+   },
+   {
+    "wait": 0.6
+   },
+   {
+    "say": "lady",
+    "text": "Clarent was a sword of peace, child of Camelot. You drew it in war, and the lake has taken it."
+   },
+   {
+    "say": "lady",
+    "text": "Take this instead. Forged for the one true king, and for no one else."
+   },
+   {
+    "walk": "player",
+    "path": "U"
+   },
+   {
+    "give": "player",
+    "item": "blade"
+   },
+   {
+    "flash": 0.8,
+    "col": "#fff2b0",
+    "snd": "pop"
+   },
+   {
+    "set": "excalibur"
+   },
+   {
+    "caption": "Excalibur",
+    "big": true,
+    "t": 2.5
+   },
+   {
+    "say": "player",
+    "text": "It's light. Like it already knows my hand."
+   },
+   {
+    "hide": "lady"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "place": "scabbard",
+    "at": [
+     7,
+     6
+    ]
+   },
+   {
+    "say": "merlin",
+    "text": "There, on the stones. A scabbard. Rusted through."
+   },
+   {
+    "walk": "player",
+    "path": "DR"
+   },
+   {
+    "turn": "player",
+    "dir": "right"
+   },
+   {
+    "say": "player",
+    "text": "It's whispering. Can you hear it?"
+   },
+   {
+    "say": "merlin",
+    "text": "Don't listen too closely. Old things lie.",
+    "face": "sad"
+   },
+   {
+    "say": "player",
+    "text": "I'm breaking it."
+   },
+   {
+    "swing": "player"
+   },
+   {
+    "hide": "scabbard"
+   },
+   {
+    "flash": 0.5,
+    "col": "#c08cff",
+    "shake": 0.5
+   },
+   {
+    "set": "scabbard_destroyed"
+   },
+   {
+    "warp": 1.0
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "caption": "...the whisper says a name.\nIt is yours, spoken by someone who hates you.",
+    "t": 3.5
+   },
+   {
+    "warp": 0.0
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "say": "merlin",
+    "text": "What did you see?"
+   },
+   {
+    "say": "player",
+    "text": "Someone who knows me. Who wants the crown more than I do."
+   },
+   {
+    "say": "merlin",
+    "text": "Then I have reading to do. Old books, older debts.",
+    "face": "sad"
+   },
+   {
+    "say": "merlin",
+    "text": "Go on to the coast. I'll find you before the next storm.",
+    "face": "happy"
+   },
+   {
+    "walk": "merlin",
+    "path": "LL"
+   },
+   {
+    "hide": "merlin"
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "fade": "out",
+    "t": 1.2
+   },
+   {
+    "cam": [
+     5,
+     4
+    ]
+   },
+   {
+    "place": "mordred",
+    "at": [
+     9,
+     5
+    ],
+    "dir": "left"
+   },
+   {
+    "hide": "player"
+   },
+   {
+    "fade": "in",
+    "t": 1.2
+   },
+   {
+    "caption": "Later. The shallows.",
+    "t": 2.0
+   },
+   {
+    "walk": "mordred",
+    "path": "LL",
+    "spd": 0.6
+   },
+   {
+    "turn": "mordred",
+    "dir": "up"
+   },
+   {
+    "place": "clarent",
+    "at": [
+     6,
+     4
+    ]
+   },
+   {
+    "wait": 0.6
+   },
+   {
+    "say": "mordred",
+    "text": "A peace sword, thrown away by a boy who thinks he's king."
+   },
+   {
+    "hide": "clarent"
+   },
+   {
+    "give": "mordred",
+    "item": "blade"
+   },
+   {
+    "flash": 0.4,
+    "col": "#ff3030"
+   },
+   {
+    "say": "mordred",
+    "text": "Finders keepers, little king."
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "fade": "out",
+    "t": 2.0
+   },
+   {
+    "set": "ch1_done"
+   },
+   {
+    "caption": "End of Chapter 1.\nMore soon.",
+    "t": 5.0
    }
   ]
  }

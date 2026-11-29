@@ -8,7 +8,7 @@ const MAP_Y := 60.0
 const DIRS := {"down": Vector2i(0, 1), "up": Vector2i(0, -1), "left": Vector2i(-1, 0), "right": Vector2i(1, 0)}
 const LET := {"U": "up", "D": "down", "L": "left", "R": "right"}
 const ROW := {"down": 0, "left": 1, "right": 2, "up": 3}
-const SOLID := "#TH~wGXBFOLK=CRAQ"
+const SOLID := "#TH~wGXBFOLK=CRAQ+^Y"
 
 var data := {}
 var mdata := {}           # current map entry from story.json maps
@@ -78,6 +78,10 @@ static var SFX := {}      # procedural sounds, built once
 var sfx_pl: Array = []
 var amb_pl: AudioStreamPlayer
 var amb_id := ""
+var region := -1          # index into the map's "regions" (big maps: banner, tint, weather, ambience per band of rows)
+var enc_grace := 1.2      # seconds before map enemies can start a fight
+var enc_id := ""          # enemy that just caught the player
+var enc_t := 0.0
 
 
 func _ready() -> void:
@@ -86,8 +90,9 @@ func _ready() -> void:
 	Game.load_save()
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://story.json"))
 	var started: bool = Game.flags.get("started", false)
-	load_map(Game.map if started and data.maps.has(Game.map) else data.start_map)
 	var cold := Game.npc_pos.is_empty()
+	var resume_map: bool = started and data.maps.has(Game.map)
+	load_map(Game.map if resume_map else data.start_map, Game.spawn if resume_map and cold and Game.spawn.size() == 2 else null)
 	for id in Game.npc_pos:
 		if actors.has(id):
 			actors[id].tile = Game.npc_pos[id][0]
@@ -95,6 +100,11 @@ func _ready() -> void:
 			actors[id].dir = Game.npc_pos[id][1]
 			actors[id].hidden = Game.npc_pos[id][2]
 	Game.npc_pos = {}
+	for id in actors:
+		if actors[id].foe >= 0 and Game.defeated.has(id):
+			actors[id].hidden = true
+	region = -1
+	update_region()
 	snap_cam()
 	if not started:
 		fade = 1.0
@@ -159,6 +169,8 @@ func load_map(id: String, at = null, dir := "") -> void:
 		var x: int = map[y].find("P")
 		if x >= 0:
 			start = Vector2i(x, y)
+	if mdata.has("start"):
+		start = Vector2i(mdata.start[0], mdata.start[1])
 	if at != null:
 		start = Vector2i(at[0], at[1])
 	add_actor("player", mdata.get("player", "arthur"), {}, start, dir if dir != "" else mdata.get("dir", "up"))
@@ -185,7 +197,12 @@ func add_actor(id: String, cid: String, n: Dictionary, tile: Vector2i, dir: Stri
 		"tile": tile, "from": tile, "mv": 1.0, "dir": dir, "path": [], "show": n.get("show", ""),
 		"talk": n.get("talk", ""), "steps": 0, "spd": 1.0, "hidden": n.get("hidden", false),
 		"down": false, "fall": 0.0, "carry": n.get("carry", false),
-		"item": n.get("item", ""), "swing": 0.0}
+		"item": n.get("item", ""), "swing": 0.0,
+		"foe": int(n.get("foe", -1)), "pat": n.get("patrol", ""), "pi": 0, "amb": int(n.get("ambush", 0)),
+		"chase": false, "home": tile}
+	if n.get("down", false):
+		actors[id].down = true
+		actors[id].fall = 1.0
 
 
 func cond(c: String) -> bool:
@@ -288,7 +305,28 @@ func next_step() -> void:
 	elif c.has("battle"):
 		start_battle(c)
 	elif c.has("map"):
+		Game.spawn = []
 		load_map(c.map, c.get("at"), c.get("dir", ""))
+		region = -1
+		update_region()
+		next_step()
+	elif c.has("rest"):
+		# Campfire: enemies return, the game saves here.
+		Game.defeated = {}
+		for id in actors:
+			var a: Dictionary = actors[id]
+			if a.foe >= 0:
+				a.tile = a.home
+				a.from = a.home
+				a.path = []
+				a.chase = false
+				a.pi = 0
+				a.hidden = a.amb > 0
+		Game.spawn = [actors.player.tile.x, actors.player.tile.y]
+		Game.save()
+		flash = 0.5
+		flash_col = Color(1, 0.7, 0.3)
+		play("pop")
 		next_step()
 	elif c.has("fade"):
 		fade_to = 1.0 if c.fade == "out" else 0.0
@@ -571,12 +609,98 @@ func _process(delta: float) -> void:
 	cam = cam.lerp(cam_target(), minf(delta * 6.0, 1.0))
 	var p: Dictionary = actors.player
 	running = touches.values().has("b")
-	if pad_dir != "" and not busy() and p.mv >= 1.0:
+	if pad_dir != "" and not busy() and enc_id == "" and p.mv >= 1.0:
 		try_move(p, pad_dir)
+	enemies(delta)
 	queue_redraw()
 
 
+func update_region() -> void:
+	var rs: Array = mdata.get("regions", [])
+	var y: int = actors.player.tile.y
+	for i in rs.size():
+		if y >= int(rs[i].y[0]) and y <= int(rs[i].y[1]):
+			if i == region:
+				return
+			region = i
+			var r: Dictionary = rs[i]
+			tint_ov = r.get("tint", "")
+			weather = r.get("weather", "")
+			set_amb(r.get("amb", mdata.get("amb", "")))
+			if r.has("name") and scene_id == "":
+				loc = r.name
+				loc_t = 3.5
+			return
+
+
+func enemies(delta: float) -> void:
+	# Map enemies: patrol a looped path or wait hidden in ambush; both give chase when close, and touching one starts a battle.
+	var p: Dictionary = actors.player
+	if enc_id != "":
+		enc_t -= delta
+		if enc_t <= 0.0:
+			var e: Dictionary = actors[enc_id]
+			Game.defeated[enc_id] = true   # battles can't be lost, only retried
+			e.hidden = true
+			Game.foe = e.foe
+			Game.resume = {}
+			enc_id = ""
+			leave()
+		return
+	if busy():
+		return
+	enc_grace = maxf(enc_grace - delta, 0.0)
+	for id in actors:
+		var e: Dictionary = actors[id]
+		if e.foe < 0 or e.down:
+			continue
+		var d: Vector2i = p.tile - e.tile
+		var dist := absi(d.x) + absi(d.y)
+		if dist > 14:
+			continue
+		if e.hidden:
+			if e.amb > 0 and dist <= e.amb and not Game.defeated.has(id):
+				e.hidden = false
+				e.chase = true
+				e.spd = 1.3
+				e.dir = face_toward(e, p)
+				emotes[id] = ["!", 0.8]
+				play("clang", -6.0)
+			continue
+		if enc_grace <= 0.0 and dist <= 1 and p.mv >= 0.5:
+			enc_id = id
+			enc_t = 0.6
+			e.dir = face_toward(e, p)
+			p.dir = face_toward(p, e)
+			emotes[id] = ["!", 0.8]
+			flash = 0.6
+			flash_col = Color(1, 1, 1)
+			play("clang")
+			return
+		if e.mv < 1.0:
+			continue
+		if not e.chase and dist <= 3:
+			e.chase = true
+			e.spd = 1.2
+			emotes[id] = ["!", 0.8]
+		if e.chase:
+			var first := "right" if d.x > 0 else "left"
+			var second := "down" if d.y > 0 else "up"
+			if absi(d.y) > absi(d.x):
+				var sw := first
+				first = second
+				second = sw
+			if not try_move(e, first) and d.x != 0 and d.y != 0:
+				try_move(e, second)
+		elif e.pat != "":
+			if not try_move(e, LET[e.pat[e.pi]]):
+				e.dir = LET[e.pat[e.pi]]
+			else:
+				e.pi = (e.pi + 1) % e.pat.length()
+
+
 func check_triggers() -> void:
+	update_region()
 	var t: Vector2i = actors.player.tile
 	for tr in mdata.get("triggers", []):
 		var hit: bool = (tr.has("y") and int(tr.y) == t.y) or (tr.has("at") and Vector2i(tr.at[0], tr.at[1]) == t)
@@ -676,10 +800,16 @@ func _draw() -> void:
 	var jit := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 18.0
 	var base := Transform2D(0.0, Vector2(zoom, zoom), 0.0, origin() + FOCUS - cam * zoom + jit)
 	draw_set_transform_matrix(base)
-	for y in map.size():
+	# Only the tiles on screen (big maps).
+	var tl: Vector2 = (cam - (FOCUS + origin()) / zoom) / TS
+	var y0 := maxi(int(tl.y) - 2, 0)
+	var y1 := mini(int(tl.y + vs.y / zoom / TS) + 3, map.size())
+	var x0 := maxi(int(tl.x) - 2, 0)
+	var x1 := int(tl.x + vs.x / zoom / TS) + 3
+	for y in range(y0, y1):
 		if warp > 0.0:
 			draw_set_transform_matrix(base * Transform2D(0.0, Vector2(wob(y), 0)))
-		for x in map[y].length():
+		for x in range(x0, mini(x1, map[y].length())):
 			if pocket_id != "" and pocket_set.contains(map[y][x]):
 				draw_tile(".", x, y)
 			else:
@@ -734,6 +864,12 @@ func _draw() -> void:
 	if portal_id != "" and actors.has(portal_id):
 		draw_portal(actors[portal_id])
 	var wx = weather if weather != null else ("rain" if mdata.get("rain", false) else "")
+	if wx == "fog":   # low drifting banks: ambushes hide in it
+		for i in 14:
+			var fx := fmod(i * 173.1 + clock * (18.0 + i % 4 * 6.0), 1400.0) + cam.x - 700.0
+			var fy := fmod(i * 97.7, 1500.0) + cam.y - 750.0
+			for j in 3:
+				draw_circle(Vector2(fx + j * 70.0, fy + sin(clock * 0.5 + i + j) * 10.0), 90.0 - j * 15.0, Color(0.85, 0.88, 0.9, 0.13))
 	if wx == "snow":
 		for i in 70:
 			var sx := fmod(i * 97.3 + sin(clock * 0.8 + i) * 30.0 + 2000.0, map[0].length() * TS)
@@ -911,8 +1047,14 @@ func draw_tile(ch: String, x: int, y: int) -> void:
 			p4(0, 0, 16, 16, Color(0.45, 0.32, 0.2), o)
 			for i in 3:
 				p4(1, 2 + i * 5, 14, 2, Color(0.3, 0.55, 0.25), o)
-		"O":   # rock
-			p4(0, 0, 16, 16, grass, o)
+		"O":   # rock, on whatever ground is beside it
+			var nb: String = map[y][x - 1] if x > 0 else "."
+			if nb == "O" and x < map[y].length() - 1:
+				nb = map[y][x + 1]
+			if nb in ["m", ";", "_", ","]:
+				draw_tile(nb, x, y)
+			else:
+				p4(0, 0, 16, 16, grass, o)
 			p4(2, 5, 12, 9, Color(0.48, 0.48, 0.5), o)
 			p4(4, 4, 7, 3, Color(0.6, 0.6, 0.62), o)
 		"L":   # fallen log
@@ -939,6 +1081,37 @@ func draw_tile(ch: String, x: int, y: int) -> void:
 			p4(0, 0, 16, 16, grass, o)
 			p4(4, 6, 8, 8, Color(0.42, 0.28, 0.16), o)
 			p4(4, 6, 8, 2, Color(0.75, 0.6, 0.4), o)
+		"+":   # gravestone
+			p4(0, 0, 16, 16, Color(0.2, 0.3, 0.22), o)
+			p4(4, 3, 8, 11, Color(0.5, 0.5, 0.54), o)
+			p4(5, 2, 6, 1, Color(0.5, 0.5, 0.54), o)
+			p4(7, 5, 2, 5, Color(0.36, 0.36, 0.4), o)
+			p4(5, 6, 6, 1, Color(0.36, 0.36, 0.4), o)
+		";":   # churchyard grass
+			p4(0, 0, 16, 16, Color(0.2, 0.3, 0.22), o)
+			if h == 2:
+				p4(6, 9, 1, 2, Color(0.15, 0.22, 0.16), o)
+		"m":   # moor heather
+			p4(0, 0, 16, 16, Color(0.42, 0.45, 0.3), o)
+			if h % 2 == 0:
+				p4(3 + h, 4, 2, 2, Color(0.55, 0.35, 0.5), o)
+				p4(11 - h, 11, 2, 1, Color(0.55, 0.35, 0.5), o)
+		"^":   # cliff rock
+			p4(0, 0, 16, 16, Color(0.36, 0.34, 0.33), o)
+			p4(2 + h, 3, 6, 4, Color(0.45, 0.43, 0.41), o)
+			p4(9, 9 - h, 5, 5, Color(0.28, 0.26, 0.26), o)
+		"Y":   # palisade stakes
+			p4(0, 0, 16, 16, grass, o)
+			for i in 4:
+				p4(i * 4, 1, 3, 15, Color(0.5, 0.36, 0.2), o)
+				p4(i * 4 + 1, 0, 1, 1, Color(0.5, 0.36, 0.2), o)
+		"s":   # shallows
+			p4(0, 0, 16, 16, Color(0.4, 0.58, 0.72), o)
+			p4(int(clock * 2.0 + x * 5) % 14, 6 + h, 3, 1, Color(0.7, 0.82, 0.9), o)
+		"_":   # pebble shore
+			p4(0, 0, 16, 16, Color(0.6, 0.58, 0.52), o)
+			p4(3 + h, 4, 2, 2, Color(0.48, 0.46, 0.42), o)
+			p4(11 - h, 10, 2, 2, Color(0.7, 0.68, 0.62), o)
 		"R":   # reeds in water
 			p4(0, 0, 16, 16, Color(0.25, 0.45, 0.8), o)
 			for i in 4:
@@ -988,6 +1161,47 @@ func draw_actor(a: Dictionary) -> void:
 	if a.kind == "gem":
 		p4(6, 9, 4, 4, col, o)
 		p4(7, 9, 2, 1, col.lightened(0.5), o)
+		return
+	if a.kind == "fire":   # campfire: stone ring
+		for i in 6:
+			var ang := i * TAU / 6.0
+			p4(7 + cos(ang) * 6.0, 10 + sin(ang) * 3.5, 3, 2, Color(0.5, 0.5, 0.52), o)
+		var fl := int(clock * 8.0 + a.tile.x) % 3
+		p4(6, 6 - fl, 4, 5 + fl, Color(1.0, 0.45, 0.1), o)
+		p4(7, 8 - fl % 2, 2, 3, Color(1.0, 0.85, 0.3), o)
+		return
+	if a.kind == "hat":   # a pointed hat, peeking out
+		p4(4, 11, 9, 2, col, o)
+		p4(6, 7, 5, 4, col, o)
+		p4(8, 3, 2, 4, col, o)
+		p4(10, 2, 2, 2, col, o)
+		return
+	if a.kind == "scabbard":
+		p4(3, 10, 11, 2, col, o)
+		p4(3, 9, 2, 4, col.darkened(0.3), o)
+		return
+	if a.kind == "dog":   # Black Shuck: a huge black hound
+		var hb := o + Vector2(0, -8)
+		p4(1, 6, 14, 7, col, hb)
+		p4(1, 13, 2, 4, col, hb); p4(12, 13, 2, 4, col, hb)
+		var hx := 12 if a.dir != "left" else -1
+		p4(hx, 2, 5, 6, col, hb)
+		p4(hx + (3 if a.dir != "left" else 1), 4, 1, 1, Color(1, 0.3, 0.1), hb)
+		return
+	if a.kind == "giant":   # Gogmagog: three tiles wide, standing over his tile
+		var gb := o + Vector2(-TS, -TS * 3.5)
+		var k := Color(0.95, 0.78, 0.62).darkened(0.35)
+		var dk := col.darkened(0.3)
+		p4(8, 24, 32, 30, col, gb)               # body
+		p4(2, 26, 6, 24, dk, gb); p4(40, 26, 6, 24, dk, gb)   # arms
+		p4(12, 54, 9, 18, dk, gb); p4(27, 54, 9, 18, dk, gb)  # legs
+		p4(14, 4, 20, 20, k, gb)                 # head
+		p4(14, 2, 20, 6, col.darkened(0.5), gb)  # hair
+		var ey := Color(1, 0.25, 0.1)
+		var blind := Color(0.25, 0.05, 0.05)
+		p4(18, 12, 4, 4, blind if Game.flags.get("gog_eye1", false) else ey, gb)
+		p4(26, 12, 4, 4, blind if Game.flags.get("gog_eye2", false) else ey, gb)
+		p4(42, 10, 6, 44, Color(0.35, 0.24, 0.14), gb)   # club
 		return
 	if a.kind == "prop":
 		p4(3, 9, 10, 6, col, o)

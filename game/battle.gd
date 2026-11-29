@@ -39,7 +39,22 @@ const ENEMIES := [
 		"atk": {"strike": 25, "flurry": 25, "pincer": 25, "delay": 25}},
 	{"name": "Green Knight", "hp": 340, "col": Color(0.12, 0.24, 0.15), "boss": true, "song": "knight",
 		"atk": {"strike": 20, "feint": 15, "flurry": 15, "unblock": 15, "pincer": 10, "hold": 15, "ghost": 10}},
+	# Story-only foes (chapter 1, Britannia). Free play stops at ARENA.
+	{"name": "Rebel Spearman", "hp": 120, "col": Color(0.45, 0.22, 0.18), "boss": false, "atk": {"strike": 60, "delay": 40}},
+	{"name": "Rebel Archer", "hp": 100, "col": Color(0.38, 0.32, 0.2), "boss": false, "atk": {"strike": 40, "ghost": 30, "flurry": 30}},
+	{"name": "Rebel Brigand", "hp": 140, "col": Color(0.3, 0.2, 0.25), "boss": false, "atk": {"strike": 40, "feint": 40, "pincer": 20}},
+	{"name": "Rebel Captain", "hp": 220, "col": Color(0.55, 0.12, 0.12), "boss": false, "elite": true,
+		"atk": {"strike": 30, "feint": 20, "unblock": 20, "hold": 15, "pincer": 15}},
+	{"name": "Redcap", "hp": 230, "col": Color(0.55, 0.08, 0.1), "boss": true, "cap": true, "song": "fang",
+		"atk": {"strike": 30, "flurry": 30, "feint": 20, "delay": 20}},
+	{"name": "Gogmagog", "hp": 260, "col": Color(0.42, 0.38, 0.3), "boss": true, "sc": 1.35, "song": "knight",
+		"atk": {"strike": 35, "pincer": 25, "hold": 20, "delay": 20}},
+	{"name": "Gogmagog, kneeling", "hp": 200, "col": Color(0.42, 0.38, 0.3), "boss": true, "sc": 1.25, "eyes": 2, "song": "knight",
+		"atk": {"strike": 30, "hold": 30, "pincer": 20, "unblock": 20}},
+	{"name": "Gogmagog, half-blind", "hp": 200, "col": Color(0.42, 0.38, 0.3), "boss": true, "sc": 1.25, "eyes": 1, "song": "knight",
+		"atk": {"flurry": 35, "unblock": 25, "delay": 20, "strike": 20}},
 ]
+const ARENA := 3   # free-play foes (the rest are story fights)
 const DUMMY := {"name": "Training Dummy", "hp": 999, "col": Color(0.35, 0.28, 0.2), "boss": false, "atk": {"strike": 1}}
 # Tutorial steps: [counted action, goal, instruction]
 const TUT := [
@@ -85,6 +100,8 @@ var stun_next := false
 var parried := 0
 var shields := SHIELD_MAX
 var weak := ["wind"]
+var cap_dry := 0          # Redcap: clean enemy turns dry his cap (more damage taken)
+var turn_hit := false
 var broken_turns := 0
 var strikes: Array = []     # enemy turn: {b, kind, fake, done, locked, ann}
 var lunge := 0.0            # enemy lunge pose timer
@@ -162,7 +179,7 @@ const SONGS := {
 		{"i": "flute", "p": "7...6.5.4...2.3.4.5.6...5.4.3.2.", "w": "h", "abs": true, "g": 0.3},
 		{"i": "shaker", "p": "x.xxx.xxx.xxx.xx", "w": "h", "g": 0.16}]},
 }
-const MAP_SONG := {"homestead": "camelot", "java": "java", "river": "java", "forest": "moor", "vision": "moor"}
+const MAP_SONG := {"britannia": "camelot", "homestead": "camelot", "java": "java", "river": "java", "forest": "moor", "vision": "moor"}
 var song: Dictionary = SONGS.camelot
 var song0 := 0              # step the current song started on
 const RATE := 22050.0       # music is mixed here, sample-accurately
@@ -276,6 +293,7 @@ func start_fight() -> void:
 	song0 = step + 1
 	voices.clear()
 	streak = 0
+	cap_dry = 0
 	e_max = fd().hp
 	e_hp = e_max
 	shields = SHIELD_MAX
@@ -356,6 +374,7 @@ func plan_enemy_turn() -> void:
 	# Every enemy strike lands on the beat; notes show up on the lane ahead of time.
 	strikes.clear()
 	parried = 0
+	turn_hit = false
 	if fd().boss and not enraged and e_hp < e_max * 0.3:
 		enraged = true  # bosses only: faster, denser attacks
 		shake = 12.0
@@ -621,6 +640,8 @@ func win(s: Dictionary) -> float:
 
 
 func hurt_enemy(dmg: int) -> void:
+	if fd().get("cap", false):
+		dmg = int(dmg * (1.0 + 0.25 * cap_dry))
 	e_hp -= dmg
 	e_flash = 0.1
 	if e_hp <= 0:
@@ -657,6 +678,9 @@ func end_enemy_turn() -> void:
 		hurt_enemy(20)
 		if state == S.WIN:
 			return
+	if fd().get("cap", false) and not turn_hit:
+		cap_dry = mini(cap_dry + 1, 4)
+		add_float("His cap dries...", ENEMY_POS + Vector2(0, -190), Color(0.8, 0.6, 0.5))
 	if tut >= 3:
 		stun_next = false
 		plan_enemy_turn()  # tutorial: defense lessons repeat enemy turns
@@ -749,6 +773,11 @@ func take_hit(kind: String) -> void:
 	lunge_fake = false
 	var dmg: int = ATTACKS[kind][1]
 	p_hp -= dmg
+	turn_hit = true
+	if fd().get("cap", false):   # Redcap dips his cap in your blood
+		cap_dry = 0
+		e_hp = mini(e_hp + 12, e_max)
+		add_float("Cap refreshed +12", ENEMY_POS + Vector2(0, -190), Color(0.9, 0.2, 0.2))
 	shake = 16.0 if kind == "unblock" else 10.0
 	hitstop = 0.08
 	streak = 0
@@ -838,7 +867,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			start_fight()  # retry this foe
 		elif from_world:
 			back_to_world()
-		elif foe < ENEMIES.size() - 1:
+		elif foe < ARENA - 1:
 			foe += 1
 			p_hp = mini(p_hp + 40, P_MAX)
 			start_fight()
@@ -1200,13 +1229,17 @@ func _draw() -> void:
 		ec = ec.lerp(Color(1, 1, 1), e_flash / 0.1)
 	if ns != null and ns.kind == "unblock" and ns.b - h < 2.0:
 		draw_arc(ep, 140 + sin(t * 20.0) * 8.0, 0, TAU, 48, Color(1, 0.15, 0.15, 0.8), 10)
-	draw_circle(ep, 110, ec)
-	draw_circle(ep + Vector2(-60, -90), 30, ec)
-	draw_circle(ep + Vector2(60, -90), 30, ec)
+	var sc: float = fd().get("sc", 1.0)
+	draw_circle(ep, 110 * sc, ec)
+	draw_circle(ep + Vector2(-60, -90) * sc, 30 * sc, ec)
+	draw_circle(ep + Vector2(60, -90) * sc, 30 * sc, ec)
+	if fd().get("cap", false):   # the red cap: darker as it dries
+		draw_circle(ep + Vector2(0, -100), 48, Color(0.75, 0.05, 0.08).lerp(Color(0.35, 0.25, 0.22), cap_dry / 4.0))
 	var eye := Color(0.5, 0.5, 0.6) if broken_turns > 0 else Color(1, 0.25, 0.1)
-	draw_circle(ep + Vector2(-38, -20), 12, eye)
-	draw_circle(ep + Vector2(38, -20), 12, eye)
-	txt(fd().name + ("  - MINI-BOSS" if fd().boss else ""), Vector2(360, 196), 30, Color(0.9, 0.9, 0.95))
+	var eyes: int = fd().get("eyes", 2)
+	draw_circle(ep + Vector2(-38, -20) * sc, 12 * sc, eye if eyes >= 2 else Color(0.15, 0.05, 0.05))
+	draw_circle(ep + Vector2(38, -20) * sc, 12 * sc, eye if eyes >= 1 else Color(0.15, 0.05, 0.05))
+	txt(fd().name + ("  - BOSS" if fd().get("sc", 1.0) > 1.0 else "  - MINI-BOSS" if fd().boss else "  - ELITE" if fd().get("elite", false) else ""), Vector2(360, 196), 30, Color(0.9, 0.9, 0.95))
 	bar(Rect2(160, 212, 400, 16), float(e_hp) / e_max, Color(0.85, 0.25, 0.25))
 
 	# Break shields: count + weakness icons
@@ -1423,7 +1456,7 @@ func _draw() -> void:
 				msg = "Training complete!\n\nTap to " + ("continue" if from_world else "fight " + ENEMIES[0].name)
 			elif from_world:
 				msg = "%s defeated!\n\nTap to continue" % fd().name
-			elif foe < ENEMIES.size() - 1:
+			elif foe < ARENA - 1:
 				msg = "%s defeated!\n\nTap for the next foe" % fd().name
 			else:
 				msg = "Victory!\nAll foes defeated\n\nTap to play again"

@@ -6,4 +6,8 @@ Mobile 2D RPG built in Godot 4.4 (`game/`). Every push to `main` exports a web b
 - **Your turn:** tap when the shrinking ring meets the circle (Perfect / Good / Miss). Up to 4 hits; the 4th is heavy.
 - **Switch blades** by tapping the blade bar between hits (+20% on a switched hit).
 - **Break:** hits with a blade the enemy is weak to chip its shield (Perfect = 2). At 0 the enemy is stunned and takes x2 damage for two of your turns.
-- **Enemy turn:** tap when **!** appears to dodge. Tapping early locks you out.
+- **Blade throw:** swipe UP on the ring instead of tapping. +30% damage and always chips 1 shield. Tap when it flies back to catch it (+30% next hit); miss and that blade is dropped until the end of your next turn.
+- **Enemy turn:** tap when **!** appears to dodge; tapping early locks you out.
+  - **Feint:** a fake lunge with no **!**. Don't bite.
+  - **Flurry:** 3 fast strikes, dodge each.
+  - **Unblockable:** red aura, hits hard. Swipe sideways when it strikes; taps do nothing.

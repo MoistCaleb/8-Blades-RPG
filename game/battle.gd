@@ -33,11 +33,11 @@ const ATTACKS := {
 	"hold": [0, 16, 0.35],    # press on the beat, hold until the bar ends
 }
 const ENEMIES := [
-	{"name": "Black Shuck", "hp": 200, "col": Color(0.17, 0.17, 0.22), "boss": false,
+	{"name": "Black Shuck", "hp": 200, "col": Color(0.17, 0.17, 0.22), "boss": false, "song": "moor",
 		"atk": {"strike": 40, "feint": 25, "ghost": 20, "delay": 15}},
-	{"name": "Twin Fang", "hp": 240, "col": Color(0.24, 0.14, 0.28), "boss": false,
+	{"name": "Twin Fang", "hp": 240, "col": Color(0.24, 0.14, 0.28), "boss": false, "song": "fang",
 		"atk": {"strike": 25, "flurry": 25, "pincer": 25, "delay": 25}},
-	{"name": "Green Knight", "hp": 340, "col": Color(0.12, 0.24, 0.15), "boss": true,
+	{"name": "Green Knight", "hp": 340, "col": Color(0.12, 0.24, 0.15), "boss": true, "song": "knight",
 		"atk": {"strike": 20, "feint": 15, "flurry": 15, "unblock": 15, "pincer": 10, "hold": 15, "ghost": 10}},
 ]
 const DUMMY := {"name": "Training Dummy", "hp": 999, "col": Color(0.35, 0.28, 0.2), "boss": false, "atk": {"strike": 1}}
@@ -116,9 +116,55 @@ var streak := 0
 var sfx := {}
 var players: Array = []
 # music: 16th-note sequencer whose tempo follows the combo
-const BPM := 112.0
+var BPM := 112.0              # set per song at the start of each fight
 const CAL_N := 16
-const CHORDS := [0, -4, 3, -2]  # Am F C G, semitones from A
+# Songs: key (semitones from A), scale, chords (scale degrees, one per bar).
+# Parts: i instrument, p 16th pattern (. rest, x hit, digits = scale steps above the
+# chord root, or above the key with abs), o octave, g gain,
+# w when: "" always, "!e" not on enemy turns, "e" enemy turns, "h" hyped player turns.
+const SONGS := {
+	"camelot": {"bpm": 100, "key": 5, "scale": [0, 2, 3, 5, 7, 9, 10], "chords": [0, 6, 3, 4], "parts": [
+		{"i": "bodhran", "p": "x..xx...x..xx...", "g": 0.55},
+		{"i": "shaker", "p": "..x...x...x...x.", "w": "!e", "g": 0.2},
+		{"i": "drone", "p": "x...............", "o": -1, "g": 0.22},
+		{"i": "harp", "p": "0.2.4.7.4.2.0.4.", "w": "!e", "g": 0.4},
+		{"i": "harp", "p": "0...........4...", "w": "e", "g": 0.35},
+		{"i": "flute", "p": "4...5.4.2...0...7...6.5.4...2...", "w": "h", "abs": true, "g": 0.3}]},
+	"java": {"bpm": 96, "key": 0, "scale": [0, 1, 3, 7, 8], "chords": [0, 0, 3, 2], "parts": [
+		{"i": "gong", "p": "x...............................", "g": 0.6},
+		{"i": "kendang", "p": "x...x..xx...x.x.", "g": 0.5},
+		{"i": "tak", "p": "..x...x...x...x.", "w": "!e", "g": 0.3},
+		{"i": "saron", "p": "0.1.2.1.3.2.1.0.", "w": "!e", "g": 0.35},
+		{"i": "saron", "p": "0...2...1...0...", "w": "e", "g": 0.3},
+		{"i": "bonang", "p": "0213021302130213", "w": "h", "g": 0.22}]},
+	"moor": {"bpm": 104, "key": 7, "scale": [0, 2, 3, 5, 7, 8, 10], "chords": [0, 5, 3, 6], "parts": [
+		{"i": "taiko", "p": "x.......x.......", "g": 0.6},
+		{"i": "bodhran", "p": "....x..x....x.x.", "g": 0.45},
+		{"i": "drone", "p": "x...............", "o": -1, "g": 0.25},
+		{"i": "pluck", "p": "0..0..0.0..0..2.", "w": "!e", "o": -1, "g": 0.4},
+		{"i": "flute", "p": "7.......6.......5.......4.......", "w": "e", "abs": true, "g": 0.22},
+		{"i": "flute", "p": "0.2.3.4...3.2.0.4.5.7...5.4.3.2.", "w": "h", "abs": true, "g": 0.3},
+		{"i": "shaker", "p": "x.x.x.x.x.x.x.x.", "w": "h", "g": 0.18}]},
+	"fang": {"bpm": 112, "key": 2, "scale": [0, 1, 3, 5, 7, 8, 10], "chords": [0, 1, 0, 6], "parts": [
+		{"i": "bodhran", "p": "x..xx..xx..xx.x.", "g": 0.5},
+		{"i": "tak", "p": "..x...x...x...x.", "w": "!e", "g": 0.28},
+		{"i": "drone", "p": "x...............", "o": -1, "g": 0.22},
+		{"i": "pluck", "p": "0.0.1.0.0.0.1.0.", "w": "!e", "o": -1, "g": 0.4},
+		{"i": "pluck", "p": "0...0...0...0...", "w": "e", "o": -1, "g": 0.35},
+		{"i": "flute", "p": "7.6.5.4.5...3.4.1.3.4.5.4.3.1.0.", "w": "h", "abs": true, "g": 0.28}]},
+	"knight": {"bpm": 120, "key": 5, "scale": [0, 2, 3, 5, 7, 8, 11], "chords": [0, 5, 3, 4], "parts": [
+		{"i": "taiko", "p": "x.....x.x.......", "g": 0.7},
+		{"i": "bodhran", "p": "....x.......x.x.", "g": 0.45},
+		{"i": "drone", "p": "x...............", "o": -1, "g": 0.22},
+		{"i": "pluck", "p": "0.4.0.4.0.4.0.4.", "o": -1, "g": 0.32},
+		{"i": "brass", "p": "0.....0.....0.0.", "w": "!e", "g": 0.3},
+		{"i": "brass", "p": "0...............", "w": "e", "g": 0.3},
+		{"i": "flute", "p": "7...6.5.4...2.3.4.5.6...5.4.3.2.", "w": "h", "abs": true, "g": 0.3},
+		{"i": "shaker", "p": "x.xxx.xxx.xxx.xx", "w": "h", "g": 0.16}]},
+}
+const MAP_SONG := {"homestead": "camelot", "java": "java", "river": "java", "forest": "moor", "vision": "moor"}
+var song: Dictionary = SONGS.camelot
+var song0 := 0              # step the current song started on
 const RATE := 22050.0       # music is mixed here, sample-accurately
 var gen_pb: AudioStreamGeneratorPlayback
 var gen_len := 0            # generator ring size in frames
@@ -225,6 +271,10 @@ func reset() -> void:
 
 
 func start_fight() -> void:
+	song = SONGS[fd().get("song", MAP_SONG.get(Game.map, "camelot"))]
+	BPM = song.bpm
+	song0 = step + 1
+	voices.clear()
 	streak = 0
 	e_max = fd().hp
 	e_hp = e_max
@@ -919,7 +969,7 @@ func music(delta: float) -> void:
 	mix(n, true)
 
 
-func mix(n: int, out: bool) -> void:
+func mix(n: int, out: bool) -> PackedFloat32Array:
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var o := 0
@@ -950,9 +1000,10 @@ func mix(n: int, out: bool) -> void:
 		var fr := PackedVector2Array()
 		fr.resize(n)
 		for i in n:
-			var x: float = buf[i]
+			var x: float = buf[i] / (1.0 + absf(buf[i]) * 0.35)  # soft limiter
 			fr[i] = Vector2(x, x)
 		gen_pb.push_buffer(fr)
+	return buf
 
 
 func seq() -> void:
@@ -963,27 +1014,30 @@ func seq() -> void:
 		if s16 % 4 == 0:
 			note("kick")
 		return
-	var root: int = CHORDS[(step / 16) % 4]
-	var player_turn := state in [S.P_GAP, S.P_RING, S.P_FLY]
-	var hype := streak >= 5 or broken_turns > 0
-	var tense := state == S.E_TURN
-	if s16 % 4 == 0 and (player_turn or s16 % 8 == 0 or tense):
-		note("kick")
-	if s16 % 8 == 4 and not tense:
-		note("snare")
-	if (s16 % 2 == 0 or hype) and not tense:
-		note("hat")
-	if tense:
-		if s16 % 2 == 0:
-			note("bass", root)  # pulsing pedal during wind-ups
-	elif s16 in [0, 3, 6, 10, 12]:
-		note("bass", root + (12 if s16 == 6 else 0))
-	if hype and player_turn:
-		note("lead", root + 12 + ([0, 3, 7, 12] if root == 0 else [0, 4, 7, 12])[s16 % 4])
+	var st := step - song0
+	var sc: Array = song.scale
+	var ch: int = song.chords[(st / 16) % song.chords.size()]
+	var e_turn := state == S.E_TURN
+	var hype := (streak >= 5 or broken_turns > 0) and state in [S.P_GAP, S.P_RING, S.P_FLY]
+	var parts: Array = song.parts
+	for pi in parts.size():
+		var pt: Dictionary = parts[pi]
+		var w: String = pt.get("w", "")
+		if (w == "e" and not e_turn) or (w == "!e" and e_turn) or (w == "h" and not hype):
+			continue
+		var pat: String = pt.p
+		var c := pat[st % pat.length()]
+		if c == ".":
+			continue
+		var semi := 12 * int(pt.get("o", 0))
+		if c != "x":
+			var d := int(c) + (0 if pt.get("abs", false) else ch)
+			semi += int(song.key) + int(sc[d % sc.size()]) + 12 * (d / sc.size())
+		voices[pi] = [sfx["f_" + pt.i], 0.0, pow(2.0, semi / 12.0), float(pt.g)]
 
 
 func note(k: String, semi := 0) -> void:
-	voices[k] = [sfx["f_" + k], 0.0, pow(2.0, semi / 12.0), 0.18 if k == "hat" else 0.35]
+	voices[k] = [sfx["f_" + k], 0.0, pow(2.0, semi / 12.0), 0.35]
 
 
 func burst(p: Vector2, c: Color, n: int) -> void:
@@ -1008,18 +1062,68 @@ func build_sfx() -> void:
 	sfx.clang = tone(0.4, func(x, k): return (sin(x * TAU * 1250) + sin(x * TAU * 1870) * 0.6 + sin(x * TAU * 2630) * 0.4) * pow(1 - k, 3) * 0.4)
 	sfx.hurt = tone(0.2, func(x, k): return signf(sin(x * TAU * lerpf(160, 60, k))) * (1 - k) * 0.5)
 	sfx.m_kick = tone(0.18, func(x, k): return sin(TAU * (50 * x + 120 * (1 - exp(-x * 30)) / 30.0)) * pow(1 - k, 2))
-	sfx.m_snare = tone(0.14, func(x, k): return (randf_range(-1, 1) * 0.7 + sin(x * TAU * 190) * 0.3) * pow(1 - k, 3))
-	sfx.m_hat = tone(0.04, func(x, k): return randf_range(-1, 1) * (1 - k) * 0.5)
-	sfx.m_bass = tone(0.2, func(x, k): return (fmod(x * 110.0, 1.0) * 2 - 1) * (1 - k * k) * 0.5)
-	sfx.m_lead = tone(0.1, func(x, k): return signf(sin(x * TAU * 440)) * (1 - k) * 0.25)
-	for k in ["kick", "snare", "hat", "bass", "lead"]:
-		var w: AudioStreamWAV = sfx["m_" + k]
-		var f := PackedFloat32Array()
-		f.resize(w.data.size() / 2)
-		for i in f.size():
-			f[i] = w.data.decode_s16(i * 2) / 32000.0
-		sfx["f_" + k] = f
+	var w: AudioStreamWAV = sfx.m_kick
+	var f := PackedFloat32Array()
+	f.resize(w.data.size() / 2)
+	for i in f.size():
+		f[i] = w.data.decode_s16(i * 2) / 32000.0
+	sfx.f_kick = f
+	build_instruments()
 	sfx.miss = tone(0.12, func(x, k): return sin(x * TAU * lerpf(300, 200, k)) * (1 - k) * 0.35)
+
+
+func pcm(dur: float, f: Callable) -> PackedFloat32Array:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		out[i] = clampf(f.call(i / RATE, float(i) / n), -1.0, 1.0)
+	return out
+
+
+func ks(hz: float, dur: float, damp: float) -> PackedFloat32Array:
+	# Karplus-Strong plucked string.
+	var per := int(RATE / hz)
+	var buf := PackedFloat32Array()
+	buf.resize(per)
+	for i in per:
+		buf[i] = randf_range(-1, 1)
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var prev := 0.0
+	for i in n:
+		var j := i % per
+		var v := buf[j]
+		out[i] = v * 0.6 * minf(1.0, (n - i) / 400.0)
+		buf[j] = (v + prev) * 0.5 * damp
+		prev = v
+	return out
+
+
+func build_instruments() -> void:
+	# Pitched instruments are tuned to A (220 Hz, or 440/110/55 as noted); songs transpose them.
+	sfx.f_harp = ks(220, 1.4, 0.998)
+	sfx.f_pluck = ks(220, 0.35, 0.985)
+	sfx.f_saron = pcm(1.1, func(x, k): return (sin(x * TAU * 440) * exp(-x * 4) + sin(x * TAU * 1214) * 0.45 * exp(-x * 9) + sin(x * TAU * 2376) * 0.2 * exp(-x * 16)) * minf(1.0, x * 400) * 0.6)
+	sfx.f_bonang = pcm(0.5, func(x, k): return (sin(x * TAU * 440) + sin(x * TAU * 1320) * 0.3 + sin(x * TAU * 1804) * 0.2) * exp(-x * 8) * minf(1.0, x * 400) * 0.5)
+	sfx.f_gong = pcm(2.6, func(x, k): return (sin(x * TAU * 55) + sin(x * TAU * 55.7) * 0.8 + sin(x * TAU * 128) * 0.3 * exp(-x * 2)) * exp(-x * 1.2) * minf(1.0, x * 60) * 0.45)
+	sfx.f_kendang = pcm(0.22, func(x, k): return sin(TAU * (130 * x + 60 * (1 - exp(-x * 25)) / 25.0)) * exp(-x * 18) * 0.9 + randf_range(-1, 1) * exp(-x * 120) * 0.3)
+	sfx.f_tak = pcm(0.08, func(x, k): return (sin(x * TAU * 420) * 0.6 + randf_range(-1, 1) * 0.5) * exp(-x * 60))
+	sfx.f_bodhran = pcm(0.32, func(x, k): return sin(TAU * (55 * x + 45 * (1 - exp(-x * 20)) / 20.0)) * exp(-x * 11) + randf_range(-1, 1) * exp(-x * 80) * 0.25)
+	sfx.f_taiko = pcm(0.7, func(x, k): return sin(TAU * (42 * x + 40 * (1 - exp(-x * 12)) / 12.0)) * exp(-x * 5) + randf_range(-1, 1) * exp(-x * 40) * 0.35)
+	var sh := pcm(0.09, func(x, k): return randf_range(-1, 1) * pow(sin(k * PI), 2) * 0.5)
+	for i in range(sh.size() - 1, 0, -1):
+		sh[i] -= sh[i - 1] * 0.9   # brighten
+	sfx.f_shaker = sh
+	sfx.f_flute = pcm(0.5, func(x, k): return (sin(x * TAU * 440 + sin(x * TAU * 5.5) * minf(x * 4, 1) * 0.25) + sin(x * TAU * 880) * 0.12 + randf_range(-1, 1) * 0.04) * minf(1.0, x * 25) * minf(1.0, (1 - k) * 5) * 0.55)
+	sfx.f_drone = pcm(2.5, func(x, k): return (sin(x * TAU * 110) + sin(x * TAU * 220) * 0.4 + sin(x * TAU * 330) * 0.2 + sin(x * TAU * 165) * 0.3) * minf(1.0, x * 5) * minf(1.0, (1 - k) * 4) * 0.4)
+	sfx.f_brass = pcm(0.4, func(x, k):
+		var v := 0.0
+		var br: float = minf(1.0, x * 30) * (1 - k * 0.6)
+		for h in range(1, 8):
+			v += sin(x * TAU * 220 * h) / h * pow(br, h * 0.5)
+		return v * minf(1.0, x * 60) * minf(1.0, (1 - k) * 6) * 0.45)
 
 
 func tone(dur: float, f: Callable) -> AudioStreamWAV:

@@ -962,16 +962,18 @@ func draw_item(a: Dictionary, b: Vector2) -> void:
 
 
 func draw_smoke(o: Vector2) -> void:
-	# Smouldering wreck: embers at the base, grey puffs drifting up and right.
-	draw_rect(Rect2(o + Vector2(-26, -6), Vector2(52, 14)), Color(0.12, 0.08, 0.06))
-	for i in 6:
-		var e := Vector2(sin(i * 2.7) * 20.0, -4 + sin(clock * 9.0 + i) * 3.0)
-		draw_rect(Rect2(o + e, Vector2(6, 6)), Color(1.0, 0.45 + 0.3 * sin(clock * 7.0 + i), 0.1, 0.9))
-	for i in 18:
-		var k := fmod(clock * 0.22 + i / 18.0, 1.0)
-		var p := o + Vector2(-k * 70.0 + sin(clock + i * 1.9) * 18.0 * k, -k * 560.0)
-		var r := 18.0 + k * 64.0
-		draw_circle(p, r, Color(0.2, 0.19, 0.19, 0.75 * (1.0 - k)))
+	# Distant fires beyond the edge of the map: glow on the horizon, smoke columns
+	# rising and blown back across the sky so they read from on screen.
+	for g in 4:
+		draw_circle(o + Vector2(0, 10), 150.0 - g * 30.0, Color(1.0, 0.4, 0.1, 0.07 + g * 0.03))
+	for src in 3:
+		var s0 := o + Vector2(src * 50.0, src * 70.0 - 60.0)
+		for i in 16:
+			var k := fmod(clock * (0.07 + src * 0.015) + i / 16.0, 1.0)
+			var p := s0 + Vector2(-k * 560.0, -k * 260.0 - k * k * 120.0 + sin(clock * 0.7 + i * 1.9) * 18.0 * k)
+			var r := 24.0 + k * 80.0
+			var c := lerpf(0.13, 0.3, k)
+			draw_circle(p, r, Color(c, c * 0.95, c * 0.92, 0.3 * (1.0 - k) * minf(1.0, k * 8.0)))
 
 
 func draw_portal(a: Dictionary) -> void:

@@ -10,8 +10,9 @@ const H := 1280.0
 # Rings land on the music's beats; windows are in beats, so they tighten as tempo rises.
 const PERFECT := 0.12
 const GOOD := 0.3
-const R_START := 300.0
-const R_TARGET := 120.0
+const R_START := 260.0
+const R_TARGET := 100.0
+const LANE_PX := 140.0   # lane notes travel this far per beat
 
 # Enemy
 const P_MAX := 100
@@ -19,9 +20,8 @@ const E_MAX := 260
 const SHIELD_MAX := 4
 const SWIPE_DIST := 40.0
 const FLY_TIME := 0.25   # blade flight to / from the enemy
-const PARRY := 0.1       # tap this soon after ! to parry
-const PARRY_DMG := 8
-# kind: [weight, damage, dodge window]
+const PARRY_DMG := 8      # dodge within PERFECT of the beat = parry
+# kind: [weight, damage, dodge window in beats]
 const ATTACKS := {
 	"strike": [40, 12, 0.3],
 	"feint": [25, 12, 0.3],
@@ -36,10 +36,11 @@ const BLADES := [
 ]
 const EL_COL := {"light": Color(1.0, 0.85, 0.3), "wind": Color(0.4, 0.9, 0.7), "fire": Color(1.0, 0.45, 0.2)}
 
-enum S { INTRO, P_GAP, P_RING, P_FLY, E_WAIT, E_WINDUP, E_FEINT, E_STRIKE, E_GAP, WIN, LOSE, CALIB }
+enum S { INTRO, P_GAP, P_RING, P_FLY, E_TURN, WIN, LOSE, CALIB }
 
 const ENEMY_POS := Vector2(360, 380)
 const ARTHUR_POS := Vector2(360, 820)
+const HIT := Vector2(360, 800)   # shared timing circle + lane hit point
 
 var state := S.INTRO
 var t := 0.0
@@ -51,14 +52,11 @@ var e_hp := E_MAX
 var shields := SHIELD_MAX
 var weak := ["wind", "fire"]
 var broken_turns := 0
-var attacks_left := 0
-var windup := 1.0
-var early := false
+var strikes: Array = []     # enemy turn: {b, kind, fake, done, locked, ann}
+var lunge := 0.0            # enemy lunge pose timer
+var lunge_fake := false
 var dodged_flash := 0.0
 var dodge_dir := -1.0
-var kind := "strike"
-var flurry_left := 0
-var feinted := false
 var thrown := -1            # blade lodged in the enemy (-1 = none)
 var fly_out := true
 # touch tracking
@@ -66,6 +64,7 @@ var touch_start := Vector2.ZERO
 var swipe_done := true
 var pending := false        # ring tap waiting to see if it becomes a swipe
 var press_t := 0.0          # beat position of the press
+var touch_b := 0.0          # beat position of the latest touch-down
 var target := 0.0           # beat the current ring lands on
 var pend_age := 0.0
 var floats: Array = []
@@ -150,13 +149,11 @@ func end_player_turn() -> void:
 		add_float("Stunned!", ENEMY_POS + Vector2(0, -150), Color(0.7, 0.8, 1.0))
 		start_player_turn()
 	else:
-		attacks_left = randi_range(1, 2)
-		state = S.E_WAIT
-		t = 0.0
+		plan_enemy_turn()
+		state = S.E_TURN
 
 
-func next_attack() -> void:
-	attacks_left -= 1
+func pick_attack() -> String:
 	var total := 0
 	for k in ATTACKS:
 		total += ATTACKS[k][0]
@@ -164,32 +161,41 @@ func next_attack() -> void:
 	for k in ATTACKS:
 		r -= ATTACKS[k][0]
 		if r <= 0:
-			kind = k
-			break
-	flurry_left = 3 if kind == "flurry" else 1
-	feinted = false
-	if kind == "flurry":
-		add_float("Flurry x3!", ENEMY_POS + Vector2(0, -160), Color(1, 0.7, 0.3))
-	elif kind == "unblock":
-		add_float("UNBLOCKABLE", ENEMY_POS + Vector2(0, -160), Color(1, 0.3, 0.3))
-	begin_windup()
+			return k
+	return "strike"
 
 
-func begin_windup() -> void:
-	match kind:
-		"flurry": windup = randf_range(0.3, 0.55)
-		"unblock": windup = randf_range(0.9, 1.3)
-		"feint": windup = randf_range(0.5, 1.0)
-		_: windup = randf_range(0.5, 1.3)
-	early = false
-	state = S.E_WINDUP
-	t = 0.0
+func mk(b: float, k: String, fake := false, ann := false) -> Dictionary:
+	return {"b": b, "kind": k, "fake": fake, "done": false, "locked": false, "ann": ann}
 
 
-func resolve_attack() -> void:
-	flurry_left -= 1
-	state = S.E_GAP
-	t = 0.0
+func plan_enemy_turn() -> void:
+	# Every enemy strike lands on the beat; notes show up on the lane ahead of time.
+	strikes.clear()
+	var b := ceilf(hb()) + 2.0
+	for n in randi_range(1, 2):
+		match pick_attack():
+			"flurry":
+				for j in 3:
+					strikes.append(mk(b + j * 0.5, "flurry", false, j == 0))
+				b += 3.0
+			"feint":
+				strikes.append(mk(b, "strike", true))
+				strikes.append(mk(b + 1.0, "strike"))
+				b += 3.0
+			"unblock":
+				strikes.append(mk(b + 1.0, "unblock", false, true))
+				b += 3.0
+			_:
+				strikes.append(mk(b, "strike"))
+				b += 2.0
+
+
+func next_strike():
+	for s in strikes:
+		if not s.done:
+			return s
+	return null
 
 
 func _process(delta: float) -> void:
@@ -211,6 +217,7 @@ func _process(delta: float) -> void:
 	t += delta * speed()
 	shake = maxf(shake - delta * 40.0, 0.0)
 	dodged_flash = maxf(dodged_flash - delta, 0.0)
+	lunge = maxf(lunge - delta, 0.0)
 	for f in floats:
 		f.t += delta
 	floats = floats.filter(func(f): return f.t < 0.9)
@@ -230,39 +237,31 @@ func _process(delta: float) -> void:
 				streak = 0
 				play("miss")
 				end_player_turn()
-		S.E_WAIT:
-			if t >= 0.6:
-				next_attack()
 		S.P_FLY:
 			if t >= FLY_TIME:
 				if hit >= 4:
 					end_player_turn()
 				else:
 					state = S.P_GAP
-		S.E_WINDUP:
-			if t >= windup:
-				if kind == "feint" and not feinted:
-					state = S.E_FEINT
-				else:
-					state = S.E_STRIKE
-				t = 0.0
-		S.E_FEINT:
-			if t >= 0.35:
-				feinted = true
-				windup = randf_range(0.25, 0.45)
-				state = S.E_WINDUP
-				t = 0.0
-		S.E_STRIKE:
-			if t >= ATTACKS[kind][2]:
-				take_hit()
-		S.E_GAP:
-			if t >= (0.12 if flurry_left > 0 else 0.35):
-				if flurry_left > 0:
-					begin_windup()
-				elif attacks_left > 0:
-					next_attack()
-				else:
-					start_player_turn()
+		S.E_TURN:
+			var h := hb()
+			for s in strikes:
+				if s.done:
+					continue
+				if s.ann and h > s.b - 1.5:
+					s.ann = false
+					add_float("Flurry x3!" if s.kind == "flurry" else "UNBLOCKABLE", ENEMY_POS + Vector2(0, -160), Color(1, 0.3, 0.3) if s.kind == "unblock" else Color(1, 0.7, 0.3))
+				if s.fake and h > s.b - 0.3:
+					s.done = true  # the fake pulls back just before the beat
+					lunge = 0.3
+					lunge_fake = true
+				elif not s.fake and h > s.b + ATTACKS[s.kind][2]:
+					s.done = true
+					take_hit(s.kind)
+					if state != S.E_TURN:
+						break
+			if state == S.E_TURN and next_strike() == null and h > strikes[-1].b + 0.7:
+				start_player_turn()
 	queue_redraw()
 
 
@@ -368,7 +367,6 @@ func dodge(dir: float) -> void:
 	play("whoosh", 1.3)
 	dodge_dir = dir
 	add_float("Dodge!", ARTHUR_POS + Vector2(0, -130), Color(0.5, 1, 0.6))
-	resolve_attack()
 
 
 func parry() -> void:
@@ -385,18 +383,43 @@ func parry() -> void:
 		e_hp = 0
 		state = S.WIN
 		t = 0.0
+
+
+func too_early(s: Dictionary, msg := "Too early!") -> void:
+	s.locked = true  # this strike can no longer be dodged
+	streak = 0
+	add_float(msg, ARTHUR_POS + Vector2(0, -130), Color(1, 0.6, 0.4))
+
+
+func enemy_input(dir: float) -> void:
+	# dir 0 = tap, otherwise a sideways swipe. Judged at the touch-down time.
+	var s = next_strike()
+	if s == null:
+		return
+	var d: float = touch_b - s.b
+	if s.fake:
+		if dir == 0.0 and d > -1.0:
+			var real = strikes[strikes.find(s) + 1]
+			too_early(real, "Fooled!")
+		return
+	if s.locked or (s.kind == "unblock") != (dir != 0.0):
+		return
+	if d < -ATTACKS[s.kind][2]:
+		if d > (-0.45 if s.kind == "flurry" else -1.2):
+			too_early(s)
+		return
+	s.done = true
+	lunge = 0.25
+	lunge_fake = false
+	if dir == 0.0 and absf(d) <= PERFECT:
+		parry()
 	else:
-		resolve_attack()
+		dodge(dir if dir != 0.0 else -1.0)
 
 
-func too_early() -> void:
-	if not early:
-		early = true
-		streak = 0
-		add_float("Too early!", ARTHUR_POS + Vector2(0, -130), Color(1, 0.6, 0.4))
-
-
-func take_hit() -> void:
+func take_hit(kind: String) -> void:
+	lunge = 0.25
+	lunge_fake = false
 	var dmg: int = ATTACKS[kind][1]
 	p_hp -= dmg
 	shake = 16.0 if kind == "unblock" else 10.0
@@ -409,8 +432,6 @@ func take_hit() -> void:
 		p_hp = 0
 		state = S.LOSE
 		t = 0.0
-	else:
-		resolve_attack()
 
 
 func blade_rect(i: int) -> Rect2:
@@ -439,6 +460,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	touch_start = event.position
+	touch_b = hb()
 	swipe_done = false
 	var p: Vector2 = event.position - origin()
 
@@ -467,15 +489,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				pending = true
 				press_t = hb()
 				pend_age = 0.0
-		S.E_WINDUP, S.E_FEINT:
-			if kind != "unblock":
-				too_early()
-		S.E_STRIKE:
-			if kind != "unblock" and not early:
-				if t <= PARRY:
-					parry()
-				else:
-					dodge(-1.0)
+		S.E_TURN:
+			enemy_input(0.0)
 
 
 func on_swipe(d: Vector2) -> void:
@@ -487,11 +502,8 @@ func on_swipe(d: Vector2) -> void:
 			tap_attack(press_t, "throw")
 		else:
 			tap_attack(press_t)
-	elif kind == "unblock" and absf(d.x) > absf(d.y):
-		if state == S.E_STRIKE and not early:
-			dodge(signf(d.x))
-		elif state == S.E_WINDUP:
-			too_early()
+	elif state == S.E_TURN and absf(d.x) > absf(d.y):
+		enemy_input(signf(d.x))
 
 
 func speed() -> float:
@@ -536,7 +548,7 @@ func music(delta: float) -> void:
 		var root: int = CHORDS[(step / 16) % 4]
 		var player_turn := state in [S.P_GAP, S.P_RING, S.P_FLY]
 		var hype := streak >= 5 or broken_turns > 0
-		var tense := state in [S.E_WINDUP, S.E_FEINT, S.E_STRIKE]
+		var tense := state == S.E_TURN
 		if s16 % 4 == 0 and (player_turn or s16 % 8 == 0 or tense):
 			note("kick")
 		if s16 % 8 == 4 and not tense:
@@ -642,21 +654,20 @@ func _draw() -> void:
 	# Enemy
 	var ep := ENEMY_POS
 	var ec := Color(0.17, 0.17, 0.22)
+	var h := hb()
+	var ns = next_strike() if state == S.E_TURN else null
 	if broken_turns > 0:
 		ec = Color(0.35, 0.35, 0.45)
-	elif state == S.E_WINDUP:
-		ec = ec.lerp(Color(0.6, 0.1, 0.1), clampf(t / windup, 0, 1))
+	elif lunge > 0.0:
+		ec = Color(0.8, 0.45, 0.2) if lunge_fake else Color(0.9, 0.2, 0.2)
+		ep.y += (25.0 if lunge_fake else 40.0) * lunge / 0.25
+	elif ns != null and ns.b - h < 1.0:
+		ec = ec.lerp(Color(0.6, 0.1, 0.1), clampf(1.0 - (ns.b - h), 0, 1))
 		ep.x += sin(t * 60.0) * 3.0
-	elif state == S.E_FEINT:
-		ec = Color(0.8, 0.45, 0.2)
-		ep.y += 25
-	elif state == S.E_STRIKE:
-		ec = Color(0.9, 0.2, 0.2)
-		ep.y += 40
 	ep.y -= e_kb
 	if e_flash > 0.0:
 		ec = ec.lerp(Color(1, 1, 1), e_flash / 0.1)
-	if kind == "unblock" and state in [S.E_WINDUP, S.E_STRIKE]:
+	if ns != null and ns.kind == "unblock" and ns.b - h < 2.0:
 		draw_arc(ep, 140 + sin(t * 20.0) * 8.0, 0, TAU, 48, Color(1, 0.15, 0.15, 0.8), 10)
 	draw_circle(ep, 110, ec)
 	draw_circle(ep + Vector2(-60, -90), 30, ec)
@@ -680,17 +691,47 @@ func _draw() -> void:
 			draw_circle(c, 24, EL_COL[weak[i]])
 			txt(String(weak[i]).substr(0, 1).to_upper(), c + Vector2(0, 10), 26, Color(0.1, 0.1, 0.15), 50)
 
-	# Timing ring
-	if state == S.P_RING:
-		var r := lerpf(R_START, R_TARGET, hb() - (target - 1.0))
-		var pulse := pow(1.0 - fmod(hb() + 10.0, 1.0), 3)  # thumps on each beat
-		draw_arc(ENEMY_POS, R_TARGET, 0, TAU, 64, Color(1, 1, 1, 0.45 + 0.4 * pulse), 4 + 5 * pulse)
-		draw_arc(ENEMY_POS, maxf(r, 8.0), 0, TAU, 64, BLADES[blade].col, 8)
-	if state == S.E_STRIKE and not early:
-		if kind == "unblock":
-			txt("<  SWIPE  >", Vector2(360, ARTHUR_POS.y - 170), 64, Color(1, 0.3, 0.3))
-		else:
-			txt("!", Vector2(360, ARTHUR_POS.y - 150), 110, Color(1, 0.9, 0.2))
+	# Rhythm lane: notes slide in from both sides and touch the circle on their beat
+	var notes: Array = []  # [beat, color, shape]  shape 0 = yours, 1 = enemy, 2 = feint, 3 = unblockable
+	if state in [S.P_GAP, S.P_RING, S.P_FLY]:
+		for i in 4 - hit:
+			notes.append([target + i, BLADES[blade].col, 0])
+	elif state == S.E_TURN:
+		for st in strikes:
+			if not st.done:
+				notes.append([st.b, Color(1, 0.55, 0.2) if st.fake else Color(1, 0.25, 0.25), 2 if st.fake else (3 if st.kind == "unblock" else 1)])
+	if state in [S.P_GAP, S.P_RING, S.P_FLY, S.E_TURN]:
+		var pulse := pow(1.0 - fmod(h + 10.0, 1.0), 3)  # thumps on each beat
+		for sd in [-1.0, 1.0]:
+			draw_line(HIT + Vector2(sd * R_TARGET, 0), Vector2(360 + sd * 360, HIT.y), Color(1, 1, 1, 0.12), 6)
+		draw_arc(HIT, R_TARGET, 0, TAU, 64, Color(1, 1, 1, 0.35 + 0.4 * pulse), 4 + 5 * pulse)
+		for nt in notes:
+			var dd: float = nt[0] - h
+			if dd < 0.0 or dd > 2.0:
+				continue
+			for sd in [-1.0, 1.0]:
+				var np := HIT + Vector2(sd * (R_TARGET + dd * LANE_PX), 0)
+				var c: Color = nt[1]
+				match nt[2]:
+					0:
+						draw_circle(np, 14, c)
+					1, 3:
+						var z := 22.0 if nt[2] == 3 else 16.0
+						draw_colored_polygon(PackedVector2Array([np + Vector2(0, -z), np + Vector2(z, 0), np + Vector2(0, z), np + Vector2(-z, 0)]), c)
+						if nt[2] == 3:
+							draw_polyline(PackedVector2Array([np + Vector2(0, -z - 6), np + Vector2(z + 6, 0), np + Vector2(0, z + 6), np + Vector2(-z - 6, 0), np + Vector2(0, -z - 6)]), Color(1, 1, 1), 3)
+					2:
+						draw_polyline(PackedVector2Array([np + Vector2(0, -16), np + Vector2(16, 0), np + Vector2(0, 16), np + Vector2(-16, 0), np + Vector2(0, -16)]), c, 4)
+		# Closing ring for the very next note
+		if notes.size() > 0:
+			var nt: Array = notes[0]
+			var dd: float = nt[0] - h
+			if state == S.P_RING or (state == S.E_TURN and dd <= 1.0 and dd > -0.3):
+				var r := lerpf(R_TARGET, R_START, clampf(dd, 0.0, 1.0))
+				var w := 14.0 if nt[2] == 3 else 8.0
+				draw_arc(HIT, maxf(r, 8.0), 0, TAU, 64, Color(nt[1], 0.6 if nt[2] == 2 else 1.0), w)
+				if nt[2] == 3:
+					txt("<  SWIPE  >", HIT + Vector2(0, -R_TARGET - 40), 48, Color(1, 0.3, 0.3))
 	var lodge := ENEMY_POS + Vector2(45, -30)
 	if state == S.P_FLY:
 		var k := clampf(t / FLY_TIME, 0, 1)
@@ -727,14 +768,14 @@ func _draw() -> void:
 	match state:
 		S.P_GAP, S.P_RING:
 			if thrown != -1:
-				hint = "Tap the ring  /  SWIPE on it to recall your blade"
+				hint = "Tap as the ring lands  /  SWIPE to recall your blade"
 			else:
-				hint = "Tap the ring  /  swipe UP on it to throw"
-		S.E_WAIT, S.E_WINDUP, S.E_FEINT, S.E_STRIKE, S.E_GAP:
-			if kind == "unblock" and state != S.E_WAIT:
-				hint = "Unblockable: SWIPE sideways when it strikes"
+				hint = "Tap as the ring lands  /  swipe UP to throw"
+		S.E_TURN:
+			if ns != null and ns.kind == "unblock":
+				hint = "Unblockable: SWIPE sideways as the ring lands"
 			else:
-				hint = "Tap on  !  to dodge  (instantly = PARRY)"
+				hint = "Tap as the red ring lands to dodge  (on the beat = PARRY)"
 	txt(hint, Vector2(360, 1040), 24, Color(0.7, 0.72, 0.8))
 
 	# Blade bar

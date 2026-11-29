@@ -4111,6 +4111,14 @@
   ],
   "lake": [
    {
+    "place": "player",
+    "at": [
+     5,
+     6
+    ],
+    "dir": "up"
+   },
+   {
     "place": "merlin",
     "at": [
      3,

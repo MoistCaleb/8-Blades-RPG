@@ -384,7 +384,7 @@ S["gog1"] = [
     {"goto": "lake"},
 ]
 S["lake"] = [
-    {"place": "merlin", "at": [3, 6], "dir": "up"}, {"fade": "in", "t": 1.5}, {"loc": "The Misty Lake"}, {"wait": 0.8},
+    {"place": "player", "at": [5, 6], "dir": "up"}, {"place": "merlin", "at": [3, 6], "dir": "up"}, {"fade": "in", "t": 1.5}, {"loc": "The Misty Lake"}, {"wait": 0.8},
     say("player", "No giant. No Clarent. Just mist."),
     {"place": "lady", "at": [5, 3], "dir": "down"}, {"flash": 0.6, "col": "#e8f4ff", "snd": "pop"}, {"wait": 0.6},
     say("lady", "Peace, child of Camelot. You have done nothing wrong here."),

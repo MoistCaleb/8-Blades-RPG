@@ -497,6 +497,7 @@ func _process(delta: float) -> void:
 		if emotes[id][1] <= 0.0:
 			emotes.erase(id)
 	fade = move_toward(fade, fade_to, delta * fade_spd)
+	amb_pl.volume_db = -10.0 + linear_to_db(maxf(1.0 - fade, 0.001))   # ambience fades with the screen
 	flash = maxf(flash - delta * 2.0, 0.0)
 	loc_t = maxf(loc_t - delta, 0.0)
 	if portal_id != "":

@@ -58,10 +58,17 @@ const ENEMIES := [
 	{"name": "Grave Rat Swarm", "hp": 90, "col": Color(0.3, 0.26, 0.22), "boss": false, "song": "fang", "atk": {"flurry": 60, "pincer": 20, "strike": 20}},
 	{"name": "The Hollow Priest", "hp": 280, "col": Color(0.3, 0.32, 0.4), "boss": true, "song": "moor",
 		"atk": {"ghost": 25, "hold": 20, "feint": 20, "delay": 20, "unblock": 15}},
+	# Camelot
+	{"name": "Royal Guard", "hp": 160, "col": Color(0.29, 0.35, 0.47), "boss": false,
+		"atk": {"strike": 30, "unblock": 25, "feint": 25, "hold": 20}},
+	{"name": "The Black Knight", "hp": 320, "col": Color(0.08, 0.08, 0.1), "boss": true, "song": "knight",
+		"atk": {"strike": 25, "feint": 20, "unblock": 20, "hold": 20, "pincer": 15}},
+	{"name": "Vortigern, the False King", "hp": 420, "col": Color(0.35, 0.12, 0.29), "boss": true, "sc": 1.15, "song": "knight",
+		"atk": {"strike": 20, "feint": 15, "flurry": 15, "unblock": 15, "pincer": 10, "hold": 10, "ghost": 10, "delay": 5}},
 ]
 const ARENA := 3   # free-play foes (the rest are story fights)
 # Resonance each foe drops (design doc tiers: regular 40, tough 80, elite 300, mini boss 3,000, chapter boss 9,000).
-const RES := [3000, 3000, 3000, 40, 40, 80, 300, 3000, 0, 0, 9000, 80, 40, 3000]
+const RES := [3000, 3000, 3000, 40, 40, 80, 300, 3000, 0, 0, 9000, 80, 40, 3000, 80, 3000, 9000]
 const DUMMY := {"name": "Training Dummy", "hp": 999, "col": Color(0.35, 0.28, 0.2), "boss": false, "atk": {"strike": 1}}
 # Tutorial steps: [counted action, goal, instruction]
 const TUT := [

@@ -132,6 +132,29 @@
    "name": "Grave Rats",
    "col": "#4a3c30",
    "kind": "dog"
+  },
+  "general": {
+   "name": "General Bedivere",
+   "col": "#3a5a3a"
+  },
+  "royal": {
+   "name": "Royal Guard",
+   "col": "#4a5a78"
+  },
+  "bknight": {
+   "name": "The Black Knight",
+   "col": "#151518",
+   "glow": "#802020"
+  },
+  "vort": {
+   "name": "Vortigern",
+   "col": "#5a1e4a",
+   "glow": "#ffd040"
+  },
+  "boat": {
+   "name": "",
+   "col": "#6a4a2a",
+   "kind": "boat"
   }
  },
  "maps": {
@@ -912,7 +935,27 @@
       139
      ],
      "dir": "down",
-     "talk": "n_north"
+     "talk": "n_north",
+     "show": "!lake_done"
+    },
+    "north2": {
+     "char": "guard",
+     "at": [
+      32,
+      139
+     ],
+     "dir": "down",
+     "talk": "n_north2",
+     "show": "lake_done"
+    },
+    "general": {
+     "char": "general",
+     "at": [
+      17,
+      153
+     ],
+     "dir": "right",
+     "talk": "n_general"
     },
     "shuck": {
      "char": "shuck",
@@ -1087,9 +1130,19 @@
      "hidden": true
     }
    },
+   "triggers": [
+    {
+     "at": [
+      5,
+      7
+     ],
+     "scene": "lake_out",
+     "if": "lake_done"
+    }
+   ],
    "restart": [
     {
-     "if": "!ch1_done",
+     "if": "!lake_done",
      "scene": "lake"
     }
    ]
@@ -1242,6 +1295,493 @@
       23
      ],
      "scene": "crypt_out"
+    }
+   ]
+  },
+  "camelot": {
+   "player": "arthur",
+   "bg": "#1a1a1c",
+   "amb": "wind",
+   "tiles": [
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDdddddddDDDDDDDDDDDD",
+    "DDDDDDdddddddddtdddddddddDDDDDD",
+    "DDDDDDdddddddddddddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDdddDddddrrrddddDdddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDdddDddddrrrddddDdddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDdddDddddrrrddddDdddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDdddDddddrrrddddDdddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDdddDddddrrrddddDdddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDdddDddddrrrddddDdddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDdddDddddrrrddddDdddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDddddddddrrrddddddddDDDDDD",
+    "DDDDDDDDDDDDDDdddDDDDDDDDDDDDDD",
+    "##............,,,..T......T..##",
+    "##............,,,.T..........##",
+    "##........T...,,,............##",
+    "##............,,,............##",
+    "##............,,,.....T......##",
+    "##............,,,............##",
+    "##............,,,.........TT.##",
+    "##............,,,............##",
+    "##............,,,.....T......##",
+    "##...T........,,,.....T......##",
+    "XXXXXXXXXXXXXX,,,XXXXXXXXXXXXXX",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,HHH,HHH,HHH,,,,,HHHH,HHHH,H,#",
+    "#,HHH,HHH,HHH,,,,,HHHH,HHHH,H,#",
+    "#,HHH,HHH,HHH,,,,,HHHH,HHHH,H,#",
+    "#,HHH,HHH,HHH,,,,,HHHH,HHHH,H,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,,,_________,,,____XXXXX,,,,#",
+    "#,,,,_________,,,____XXXXX,,,,#",
+    "#,,,,_________,,,____XXXXX,,,,#",
+    "#,,,,_________,,,____XXXXX,,,,#",
+    "#,,,,_________,,,____XXXXX,,,,#",
+    "#,,,,_________,,,_________,,,,#",
+    "#,,,,_________,,,_________,,,,#",
+    "#,,,,_________,,,_________,,,,#",
+    "#,,,,_________,,,_________,,,,#",
+    "#,,,,_________,,,_________,,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,HHHH,HHH,HH,,,,,HHH,HHHH,HH,#",
+    "#,HHHH,HHH,HH,,,,,HHH,HHHH,HH,#",
+    "#,HHHH,HHH,HH,,,,,HHH,HHHH,HH,#",
+    "#,HHHH,HHH,HH,,,,,HHH,HHHH,HH,#",
+    "#,HHHH,HHH,HH,,,,,HHH,HHHH,HH,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,HHH,HHHH,HH,,,,,HHHH,HHHH,H,#",
+    "#,HHH,HHHH,HH,,,,,HHHH,HHHH,H,#",
+    "#,HHH,HHHH,HH,,,,,HHHH,HHHH,H,#",
+    "#,HHH,HHHH,HH,,,,,HHHH,HHHH,H,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+    "XXXXXXXXXXXXXX,,,XXXXXXXXXXXXXX",
+    "..............,,,..............",
+    "T....T........,,,.............T",
+    "T........T....,,,.............T",
+    "T.............,,,.............T",
+    "T.............,,,.............T",
+    "T.............,,,.............T",
+    "T..HHHHH......,,,.....HHHHH...T",
+    "T..HHHHH......,,,.....HHHHH...T",
+    "T..HHHHH..T...,,,.....HHHHH...T",
+    "T...T.........,,,.............T",
+    "T.............,,,....T........T",
+    "T.............,,,.............T",
+    "T..HHHHH......,,,....THHHHH...T",
+    "T.THHHHH......,,,.....HHHHH...T",
+    "T..HHHHH..T...,,,.....HHHHH...T",
+    "T.............,,,.............T",
+    "T.............,,,............TT"
+   ],
+   "npcs": {
+    "k_g1": {
+     "char": "captain",
+     "at": [
+      15,
+      79
+     ],
+     "foe": 6,
+     "dir": "left",
+     "patrol": "LLLRRR",
+     "show": "!gate_open"
+    },
+    "k_t1": {
+     "char": "rebel",
+     "at": [
+      7,
+      74
+     ],
+     "foe": 3,
+     "dir": "right",
+     "patrol": "RRRRRRLLLLLL"
+    },
+    "k_t2": {
+     "char": "rebel",
+     "at": [
+      13,
+      73
+     ],
+     "foe": 5,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "k_t3": {
+     "char": "royal",
+     "at": [
+      24,
+      74
+     ],
+     "foe": 14,
+     "dir": "left",
+     "patrol": "LLLLLRRRRR"
+    },
+    "k_t4": {
+     "char": "rebel",
+     "at": [
+      17,
+      67
+     ],
+     "foe": 4,
+     "dir": "down",
+     "ambush": 3,
+     "hidden": true
+    },
+    "k_t5": {
+     "char": "royal",
+     "at": [
+      8,
+      63
+     ],
+     "foe": 14,
+     "dir": "right",
+     "patrol": "RRRRRLLLLL"
+    },
+    "k_t6": {
+     "char": "rebel",
+     "at": [
+      4,
+      57
+     ],
+     "foe": 5,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "k_t7": {
+     "char": "rebel",
+     "at": [
+      26,
+      64
+     ],
+     "foe": 4,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "k_t8": {
+     "char": "royal",
+     "at": [
+      22,
+      54
+     ],
+     "foe": 14,
+     "dir": "left",
+     "patrol": "LLLLLLRRRRRR"
+    },
+    "k_t9": {
+     "char": "rebel",
+     "at": [
+      8,
+      54
+     ],
+     "foe": 3,
+     "dir": "right",
+     "patrol": "RRRRLLLL"
+    },
+    "k_b1": {
+     "char": "royal",
+     "at": [
+      8,
+      40
+     ],
+     "foe": 14,
+     "dir": "right",
+     "patrol": "RRRRRLLLLL",
+     "show": "!merlin_back"
+    },
+    "k_b2": {
+     "char": "captain",
+     "at": [
+      22,
+      38
+     ],
+     "foe": 6,
+     "dir": "left",
+     "patrol": "LLLLRRRR",
+     "show": "!merlin_back"
+    },
+    "k_h1": {
+     "char": "royal",
+     "at": [
+      11,
+      28
+     ],
+     "foe": 14,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "k_h2": {
+     "char": "royal",
+     "at": [
+      19,
+      22
+     ],
+     "foe": 14,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "k_h3": {
+     "char": "captain",
+     "at": [
+      15,
+      16
+     ],
+     "foe": 6,
+     "dir": "left",
+     "patrol": "LLLLRRRRRRRRLLLL"
+    },
+    "k_h4": {
+     "char": "royal",
+     "at": [
+      11,
+      12
+     ],
+     "foe": 14,
+     "dir": "down",
+     "ambush": 2,
+     "hidden": true
+    },
+    "fire_k1": {
+     "char": "fire",
+     "at": [
+      10,
+      93
+     ],
+     "talk": "rest"
+    },
+    "fire_k2": {
+     "char": "fire",
+     "at": [
+      11,
+      40
+     ],
+     "talk": "rest"
+    },
+    "general": {
+     "char": "general",
+     "at": [
+      17,
+      91
+     ],
+     "dir": "down",
+     "talk": "n_gen_camp",
+     "show": "!gate_open"
+    },
+    "sold1": {
+     "char": "guard",
+     "at": [
+      12,
+      87
+     ],
+     "dir": "up",
+     "talk": "n_sold1",
+     "show": "!gate_open"
+    },
+    "sold2": {
+     "char": "guard",
+     "at": [
+      19,
+      96
+     ],
+     "dir": "left",
+     "talk": "n_sold2"
+    },
+    "sold3": {
+     "char": "guard",
+     "at": [
+      13,
+      80
+     ],
+     "dir": "up",
+     "talk": "n_sold3",
+     "show": "gate_open"
+    },
+    "gen2": {
+     "char": "general",
+     "at": [
+      17,
+      80
+     ],
+     "dir": "up",
+     "talk": "n_gen_gate",
+     "show": "gate_open"
+    },
+    "bknight": {
+     "char": "bknight",
+     "at": [
+      15,
+      58
+     ],
+     "hidden": true
+    },
+    "merlin": {
+     "char": "merlin",
+     "at": [
+      12,
+      39
+     ],
+     "talk": "n_merlin_k",
+     "show": "merlin_back"
+    },
+    "vort": {
+     "char": "vort",
+     "at": [
+      15,
+      3
+     ],
+     "dir": "down",
+     "show": "!beat_vort"
+    }
+   },
+   "triggers": [
+    {
+     "y": 84,
+     "scene": "gate",
+     "if": "!gate_open"
+    },
+    {
+     "y": 62,
+     "scene": "bknight",
+     "if": "!beat_bknight"
+    },
+    {
+     "y": 44,
+     "scene": "merlin_back",
+     "if": "!merlin_back"
+    },
+    {
+     "y": 9,
+     "scene": "throne",
+     "if": "!beat_vort"
+    }
+   ],
+   "regions": [
+    {
+     "y": [
+      83,
+      99
+     ],
+     "name": "The Siege Camp",
+     "amb": "wind"
+    },
+    {
+     "y": [
+      47,
+      82
+     ],
+     "name": "Lower Camelot",
+     "amb": "wind",
+     "tint": "#30201810"
+    },
+    {
+     "y": [
+      36,
+      46
+     ],
+     "name": "The Inner Bailey",
+     "amb": "wind"
+    },
+    {
+     "y": [
+      0,
+      35
+     ],
+     "name": "The Great Hall",
+     "tint": "#20101840",
+     "amb": "wind"
+    }
+   ],
+   "start": [
+    15,
+    97
+   ]
+  },
+  "harbor": {
+   "player": "arthur",
+   "bg": "#20303a",
+   "amb": "water",
+   "tiles": [
+    "~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~",
+    "~~~~~~pp~~~~~",
+    "~~~~~~pp~~~~~",
+    "~~~~~~pp~~~~~",
+    "_____,pp,_____",
+    "^^^^^,,,,^^^^",
+    "^^^^^^^^^^^^^"
+   ],
+   "regions": [
+    {
+     "y": [
+      0,
+      9
+     ],
+     "name": "Camelot Harbor"
+    }
+   ],
+   "npcs": {
+    "merlin": {
+     "at": [
+      5,
+      7
+     ],
+     "hidden": true
+    },
+    "general": {
+     "at": [
+      8,
+      7
+     ],
+     "hidden": true
+    },
+    "boat": {
+     "at": [
+      6,
+      3
+     ],
+     "hidden": true
+    }
+   },
+   "restart": [
+    {
+     "if": "!ch1_done",
+     "scene": "harbor"
     }
    ]
   }
@@ -3869,11 +4409,43 @@
     "t": 2.0
    },
    {
-    "set": "ch1_done"
+    "hide": "mordred"
    },
    {
-    "caption": "End of Chapter 1.\nMore soon.",
-    "t": 5.0
+    "place": "player",
+    "at": [
+     5,
+     6
+    ],
+    "dir": "down"
+   },
+   {
+    "give": "player",
+    "item": "blade"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "set": "lake_done"
+   },
+   {
+    "fade": "in",
+    "t": 1.2
+   },
+   {
+    "say": "player",
+    "text": "Merlin's off with his books again. And I've a sword the whole country will want to see."
+   },
+   {
+    "say": "player",
+    "text": "Hollin kept the old banner flying for sixteen years. They should see it first."
+   },
+   {
+    "hint": "Take the goat path off the shore, then the road south to Hollin."
+   },
+   {
+    "save": true
    }
   ],
   "n_sexton": [
@@ -4027,6 +4599,824 @@
    },
    {
     "save": true
+   }
+  ],
+  "n_general": [
+   {
+    "say": "general",
+    "text": "Bedivere. I lead what's left of the old guard. Which is mostly farmers with spears."
+   },
+   {
+    "say": "general",
+    "text": "If you're headed north, go carefully. If you come back, come back with good news."
+   }
+  ],
+  "lake_out": [
+   {
+    "fade": "out",
+    "t": 0.6
+   },
+   {
+    "map": "britannia",
+    "at": [
+     24,
+     17
+    ],
+    "dir": "down"
+   },
+   {
+    "give": "player",
+    "item": "blade"
+   },
+   {
+    "fade": "in",
+    "t": 0.8
+   },
+   {
+    "loc": "Cliffs of Gogmagog"
+   }
+  ],
+  "n_north2": [
+   {
+    "say": "north2",
+    "text": "You're back! We saw the giant go over from the watchtower. Half the village cheered."
+   },
+   {
+    "say": "north2",
+    "text": "Where's that sword of yours, the plain one?"
+   },
+   {
+    "say": "player",
+    "text": "Lost with the giant. I came back with another."
+   },
+   {
+    "say": "player",
+    "text": "My name is Arthur. Uther was my father. I am the true king of kings, and this is Excalibur."
+   },
+   {
+    "swing": "player"
+   },
+   {
+    "flash": 0.8,
+    "col": "#fff2b0",
+    "snd": "pop",
+    "shake": 0.4
+   },
+   {
+    "caption": "Excalibur shines over Hollin.",
+    "t": 2.0
+   },
+   {
+    "emote": "north2",
+    "icon": "!"
+   },
+   {
+    "say": "north2",
+    "text": "...The lake's sword. The song was true."
+   },
+   {
+    "say": "north2",
+    "text": "Forgive me, my king. The general has to see this. Come, quickly."
+   },
+   {
+    "fade": "out",
+    "t": 0.8
+   },
+   {
+    "place": "player",
+    "at": [
+     20,
+     153
+    ],
+    "dir": "left"
+   },
+   {
+    "place": "north2",
+    "at": [
+     21,
+     154
+    ],
+    "dir": "left"
+   },
+   {
+    "place": "general",
+    "at": [
+     17,
+     153
+    ],
+    "dir": "right"
+   },
+   {
+    "cam": [
+     19,
+     153
+    ]
+   },
+   {
+    "fade": "in",
+    "t": 0.8
+   },
+   {
+    "say": "north2",
+    "text": "General Bedivere. He carries the lake's blade. He says he's Uther's son."
+   },
+   {
+    "say": "general",
+    "text": "Every year some farm boy says he's Uther's son. Show me."
+   },
+   {
+    "swing": "player"
+   },
+   {
+    "flash": 0.8,
+    "col": "#fff2b0",
+    "snd": "chime",
+    "shake": 0.3
+   },
+   {
+    "wait": 0.6
+   },
+   {
+    "emote": "general",
+    "icon": "!"
+   },
+   {
+    "say": "general",
+    "text": "...I carried your father's banner at the last stand. I watched that light go into the lake with him."
+   },
+   {
+    "say": "general",
+    "text": "Sixteen years I've waited for it to come back out. My sword is yours, Arthur. My king."
+   },
+   {
+    "say": "player",
+    "text": "Then help me take back what's ours. Who sits on the throne now?"
+   },
+   {
+    "say": "general",
+    "text": "Vortigern. The rebel lord. He calls himself king and wears your father's crown in Camelot."
+   },
+   {
+    "say": "general",
+    "text": "His walls are strong, but his men are paid, not loyal. Show them that light and half will run."
+   },
+   {
+    "say": "general",
+    "text": "We march at dawn. I'll take the outer gate with Hollin's spears. You cut through the town to the keep."
+   },
+   {
+    "say": "player",
+    "text": "And the throne room is mine."
+   },
+   {
+    "say": "general",
+    "text": "Rest first. Camelot won't fall to a tired king.",
+    "face": "happy"
+   },
+   {
+    "set": "ch1_plans"
+   },
+   {
+    "save": true
+   },
+   {
+    "fade": "out",
+    "t": 1.5
+   },
+   {
+    "caption": "Dawn.\nHollin marches on Camelot.",
+    "big": true,
+    "t": 3.0
+   },
+   {
+    "goto": "camelot_start"
+   }
+  ],
+  "camelot_start": [
+   {
+    "fade": "out",
+    "t": 0
+   },
+   {
+    "map": "camelot",
+    "at": [
+     15,
+     97
+    ],
+    "dir": "up"
+   },
+   {
+    "give": "player",
+    "item": "blade"
+   },
+   {
+    "fade": "in",
+    "t": 1.5
+   },
+   {
+    "loc": "Camelot"
+   },
+   {
+    "cam": [
+     15,
+     82
+    ]
+   },
+   {
+    "wait": 1.0
+   },
+   {
+    "say": "player",
+    "text": "Camelot. I was born behind those walls and I don't remember a stone of it."
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "say": "general",
+    "text": "Rest at the fire if you need it. When you're ready, walk to the gate. We'll be right behind you."
+   },
+   {
+    "hint": "Merlin is still away: the fire banks Resonance, but his tree waits for him."
+   },
+   {
+    "save": true
+   }
+  ],
+  "n_gen_camp": [
+   {
+    "say": "general",
+    "text": "The gate captain is one of Vortigern's red sashes. Break him and the gate is ours."
+   }
+  ],
+  "n_sold1": [
+   {
+    "say": "sold1",
+    "text": "Never thought I'd see Camelot's walls again. Bigger than I remember. Uglier too."
+   }
+  ],
+  "n_sold2": [
+   {
+    "say": "sold2",
+    "text": "My da was a baker on the market square. If the oven's still there, I'm getting it back."
+   }
+  ],
+  "n_sold3": [
+   {
+    "say": "sold3",
+    "text": "We'll hold the gate. Go, my king!"
+   }
+  ],
+  "n_gen_gate": [
+   {
+    "say": "general",
+    "text": "The keep's straight up the main street. The market's crawling with his guard. Watch the alleys."
+   }
+  ],
+  "gate": [
+   {
+    "cam": [
+     15,
+     81
+    ]
+   },
+   {
+    "place": "general",
+    "at": [
+     16,
+     86
+    ],
+    "dir": "up"
+   },
+   {
+    "place": "sold1",
+    "at": [
+     14,
+     86
+    ],
+    "dir": "up"
+   },
+   {
+    "say": "general",
+    "text": "HOLLIN! FOR THE TRUE KING!",
+    "face": "angry"
+   },
+   {
+    "shake": 0.6
+   },
+   {
+    "sfx": "thud"
+   },
+   {
+    "walk": "k_g1",
+    "path": "DDD",
+    "spd": 1.5
+   },
+   {
+    "say": "player",
+    "text": "Your captain first. Then your gate."
+   },
+   {
+    "battle": 6,
+    "flag": "beat_gatecap"
+   },
+   {
+    "hide": "k_g1"
+   },
+   {
+    "set": "gate_open"
+   },
+   {
+    "flash": 0.4,
+    "col": "#fff2b0"
+   },
+   {
+    "hide": "general"
+   },
+   {
+    "hide": "sold1"
+   },
+   {
+    "place": "gen2",
+    "at": [
+     17,
+     80
+    ],
+    "dir": "up"
+   },
+   {
+    "place": "sold3",
+    "at": [
+     13,
+     80
+    ],
+    "dir": "up"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "say": "general",
+    "text": "The gate is ours! Go on, Arthur, we'll hold it behind you!"
+   },
+   {
+    "loc": "Lower Camelot"
+   },
+   {
+    "save": true
+   }
+  ],
+  "bknight": [
+   {
+    "cam": [
+     15,
+     58
+    ]
+   },
+   {
+    "place": "bknight",
+    "at": [
+     15,
+     58
+    ],
+    "dir": "down"
+   },
+   {
+    "sfx": "thud"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "say": "bknight",
+    "text": "The market is closed, boy. By order of the king."
+   },
+   {
+    "say": "player",
+    "text": "The king is standing in front of you."
+   },
+   {
+    "say": "bknight",
+    "text": "Then you'll die a king. That's more than most get.",
+    "face": "angry"
+   },
+   {
+    "battle": 15,
+    "flag": "beat_bknight"
+   },
+   {
+    "cam": [
+     15,
+     58
+    ]
+   },
+   {
+    "fall": "bknight"
+   },
+   {
+    "wait": 0.6
+   },
+   {
+    "say": "bknight",
+    "text": "...That light. Uther's light. He said it drowned with Uther.",
+    "face": "sad"
+   },
+   {
+    "hide": "bknight"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "say": "player",
+    "text": "Nothing drowned. It was waiting."
+   },
+   {
+    "save": true
+   }
+  ],
+  "merlin_back": [
+   {
+    "cam": [
+     15,
+     42
+    ]
+   },
+   {
+    "place": "k_b1",
+    "at": [
+     12,
+     41
+    ],
+    "dir": "down"
+   },
+   {
+    "place": "k_b2",
+    "at": [
+     18,
+     41
+    ],
+    "dir": "down"
+   },
+   {
+    "say": "k_b1",
+    "text": "There he is! The sword-boy! Take him!"
+   },
+   {
+    "place": "merlin",
+    "at": [
+     15,
+     37
+    ],
+    "dir": "down"
+   },
+   {
+    "unset": "merlin_away"
+   },
+   {
+    "set": "merlin_back"
+   },
+   {
+    "bolt": "merlin",
+    "at": "k_b1",
+    "t": 0.5
+   },
+   {
+    "bolt": "merlin",
+    "at": "k_b2",
+    "t": 0.5
+   },
+   {
+    "flash": 0.5,
+    "col": "#9fd8ff",
+    "shake": 0.6
+   },
+   {
+    "fall": "k_b1"
+   },
+   {
+    "fall": "k_b2"
+   },
+   {
+    "wait": 0.6
+   },
+   {
+    "hide": "k_b1"
+   },
+   {
+    "hide": "k_b2"
+   },
+   {
+    "say": "merlin",
+    "text": "I said I'd find you before the next storm. I am, technically, the storm.",
+    "face": "happy"
+   },
+   {
+    "say": "player",
+    "text": "Merlin! You missed a whole siege."
+   },
+   {
+    "say": "merlin",
+    "text": "I missed the boring half. The books had a name for that whisper, by the way. Later. Kings first."
+   },
+   {
+    "walk": "merlin",
+    "path": "DDLLL"
+   },
+   {
+    "turn": "merlin",
+    "dir": "right"
+   },
+   {
+    "cam": "player"
+   },
+   {
+    "hint": "Merlin is back. Rest at the fire to open his tree before the keep."
+   },
+   {
+    "save": true
+   }
+  ],
+  "n_merlin_k": [
+   {
+    "say": "merlin",
+    "text": "The keep's door is open. Vortigern wants you to walk in. Let's not disappoint him."
+   },
+   {
+    "say": "merlin",
+    "text": "Spend what you've banked first. You'll want every scrap of it."
+   }
+  ],
+  "throne": [
+   {
+    "cam": [
+     15,
+     4
+    ]
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "say": "vort",
+    "text": "Uther's whelp. I wondered which of the old songs would come knocking first."
+   },
+   {
+    "say": "vort",
+    "text": "Sixteen years I've worn this crown. Sixteen years this country ate from my hand."
+   },
+   {
+    "say": "player",
+    "text": "It ate because you starved it first. Get off my father's throne."
+   },
+   {
+    "say": "vort",
+    "text": "Your father's? Your father lost it. I only picked it up.",
+    "face": "angry"
+   },
+   {
+    "walk": "vort",
+    "path": "DD",
+    "spd": 0.8
+   },
+   {
+    "battle": 16,
+    "flag": "beat_vort"
+   },
+   {
+    "cam": [
+     15,
+     4
+    ]
+   },
+   {
+    "fall": "vort"
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "say": "vort",
+    "text": "...Fine. Sit on it, then. See how long it holds you."
+   },
+   {
+    "hide": "vort"
+   },
+   {
+    "shake": 0.4
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "place": "merlin",
+    "at": [
+     13,
+     8
+    ],
+    "dir": "up"
+   },
+   {
+    "say": "merlin",
+    "text": "Well? It's only a chair, Arthur. A very important chair."
+   },
+   {
+    "fade": "out",
+    "t": 1.0
+   },
+   {
+    "place": "player",
+    "at": [
+     15,
+     2
+    ],
+    "dir": "down"
+   },
+   {
+    "cam": [
+     15,
+     4
+    ]
+   },
+   {
+    "place": "gen2",
+    "at": [
+     17,
+     7
+    ],
+    "dir": "up"
+   },
+   {
+    "place": "sold3",
+    "at": [
+     12,
+     7
+    ],
+    "dir": "up"
+   },
+   {
+    "fade": "in",
+    "t": 1.2
+   },
+   {
+    "flash": 0.6,
+    "col": "#fff2b0",
+    "snd": "chime"
+   },
+   {
+    "caption": "Arthur, son of Uther.\nKing of Britannia.",
+    "big": true,
+    "t": 3.5
+   },
+   {
+    "say": "gen2",
+    "text": "Long live the king!"
+   },
+   {
+    "shake": 0.5
+   },
+   {
+    "set": "crowned"
+   },
+   {
+    "save": true
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "say": "player",
+    "text": "Bedivere. I can't stay."
+   },
+   {
+    "say": "gen2",
+    "text": "My king?"
+   },
+   {
+    "say": "player",
+    "text": "Excalibur is one blade. There are others, and someone else is looking for them. I felt him at the lake."
+   },
+   {
+    "say": "merlin",
+    "text": "Seven more, if the old books can count. Each in a different land, each with a keeper.",
+    "face": "sad"
+   },
+   {
+    "say": "player",
+    "text": "Britannia needs someone who knows how to hold a line. Hold it for me until I'm back."
+   },
+   {
+    "say": "gen2",
+    "text": "...Your father said nearly the same thing, once. I'll keep her safe. Go find your blades."
+   },
+   {
+    "fade": "out",
+    "t": 1.5
+   },
+   {
+    "goto": "harbor"
+   }
+  ],
+  "harbor": [
+   {
+    "map": "harbor",
+    "at": [
+     6,
+     7
+    ],
+    "dir": "up"
+   },
+   {
+    "give": "player",
+    "item": "blade"
+   },
+   {
+    "place": "merlin",
+    "at": [
+     5,
+     7
+    ],
+    "dir": "up"
+   },
+   {
+    "place": "general",
+    "at": [
+     8,
+     7
+    ],
+    "dir": "up"
+   },
+   {
+    "place": "boat",
+    "at": [
+     6,
+     3
+    ]
+   },
+   {
+    "fade": "in",
+    "t": 1.5
+   },
+   {
+    "loc": "Camelot Harbor"
+   },
+   {
+    "say": "merlin",
+    "text": "East. Across the sea, and then a long way further. Bring a coat."
+   },
+   {
+    "say": "general",
+    "text": "The tide's turning. Go, before I start saying sentimental things."
+   },
+   {
+    "walk": "player",
+    "path": "UU"
+   },
+   {
+    "hide": "player"
+   },
+   {
+    "walk": "merlin",
+    "path": "RUU"
+   },
+   {
+    "hide": "merlin"
+   },
+   {
+    "sfx": "pop"
+   },
+   {
+    "wait": 0.5
+   },
+   {
+    "walk": "boat",
+    "path": "UUU",
+    "spd": 0.4
+   },
+   {
+    "wait": 0.8
+   },
+   {
+    "turn": "general",
+    "dir": "up"
+   },
+   {
+    "say": "general",
+    "text": "Long live the king."
+   },
+   {
+    "fade": "out",
+    "t": 2.5
+   },
+   {
+    "set": "ch1_done"
+   },
+   {
+    "save": true
+   },
+   {
+    "caption": "End of Chapter 1.\nThe next blade waits across the sea.",
+    "t": 5.0
    }
   ]
  }

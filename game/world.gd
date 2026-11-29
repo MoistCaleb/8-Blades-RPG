@@ -8,7 +8,7 @@ const MAP_Y := 60.0
 const DIRS := {"down": Vector2i(0, 1), "up": Vector2i(0, -1), "left": Vector2i(-1, 0), "right": Vector2i(1, 0)}
 const LET := {"U": "up", "D": "down", "L": "left", "R": "right"}
 const ROW := {"down": 0, "left": 1, "right": 2, "up": 3}
-const SOLID := "#TH~wGXBFOLK=CRAQ+^YDZ"
+const SOLID := "#TH~wGXBFOLK=CRAQ+^YDZt"
 
 var data := {}
 var mdata := {}           # current map entry from story.json maps
@@ -1347,6 +1347,19 @@ func draw_tile(ch: String, x: int, y: int) -> void:
 			p4(0, 0, 16, 16, Color(0.6, 0.58, 0.52), o)
 			p4(3 + h, 4, 2, 2, Color(0.48, 0.46, 0.42), o)
 			p4(11 - h, 10, 2, 2, Color(0.7, 0.68, 0.62), o)
+		"r":   # red carpet on flagstones
+			p4(0, 0, 16, 16, Color(0.55, 0.1, 0.12), o)
+			p4(0, 0, 2, 16, Color(0.8, 0.65, 0.25), o)
+			p4(14, 0, 2, 16, Color(0.8, 0.65, 0.25), o)
+		"t":   # the throne
+			p4(0, 0, 16, 16, Color(0.2, 0.19, 0.22), o)
+			p4(3, 0, 10, 14, Color(0.75, 0.6, 0.2), o)
+			p4(5, 2, 6, 7, Color(0.55, 0.1, 0.12), o)
+			p4(2, 9, 12, 5, Color(0.65, 0.5, 0.15), o)
+		"p":   # pier planks
+			p4(0, 0, 16, 16, Color(0.48, 0.34, 0.2), o)
+			for i in 4:
+				p4(0, i * 4 + 3, 16, 1, Color(0.32, 0.22, 0.12), o)
 		"R":   # reeds in water
 			p4(0, 0, 16, 16, Color(0.25, 0.45, 0.8), o)
 			for i in 4:
@@ -1437,6 +1450,13 @@ func draw_actor(a: Dictionary) -> void:
 		p4(18, 12, 4, 4, blind if Game.flags.get("gog_eye1", false) else ey, gb)
 		p4(26, 12, 4, 4, blind if Game.flags.get("gog_eye2", false) else ey, gb)
 		p4(42, 10, 6, 44, Color(0.35, 0.24, 0.14), gb)   # club
+		return
+	if a.kind == "boat":   # a small sailing boat, three tiles long
+		var bb := o + Vector2(-TS, -TS * 2)
+		p4(4, 40, 40, 10, col, bb)
+		p4(8, 50, 32, 4, col.darkened(0.3), bb)
+		p4(23, 6, 2, 34, Color(0.35, 0.24, 0.14), bb)
+		p4(10, 8, 13, 28, Color(0.9, 0.88, 0.8), bb)
 		return
 	if a.kind == "prop":
 		p4(3, 9, 10, 6, col, o)

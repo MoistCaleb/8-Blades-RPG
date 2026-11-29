@@ -191,7 +191,9 @@ npcs["widow"] = {"char": "widow", "at": [11, 154], "talk": "n_widow"}
 npcs["child"] = {"char": "child", "at": [31, 160], "talk": "n_child"}
 npcs["monk"] = {"char": "monk", "at": [34, 145], "talk": "n_monk"}
 npcs["sexton"] = {"char": "sexton", "at": [26, 106], "dir": "down", "talk": "n_sexton", "show": "!crypt_open"}
-npcs["north"] = {"char": "guard", "at": [32, 139], "dir": "down", "talk": "n_north"}
+npcs["north"] = {"char": "guard", "at": [32, 139], "dir": "down", "talk": "n_north", "show": "!lake_done"}
+npcs["north2"] = {"char": "guard", "at": [32, 139], "dir": "down", "talk": "n_north2", "show": "lake_done"}
+npcs["general"] = {"char": "general", "at": [17, 153], "dir": "right", "talk": "n_general"}
 # Bosses (appear in their scenes)
 npcs["shuck"] = {"char": "shuck", "at": [14, 113], "hidden": True}
 npcs["redcap"] = {"char": "redcap", "at": [20, 49], "hidden": True}
@@ -300,6 +302,8 @@ S["n_child"] = [say("child", "Did you know there's a GIANT at the cliffs? A real
 S["n_monk"] = [say("monk", "Beyond the cliffs lies a lake no map agrees on. The mist never lifts."),
                say("monk", "The old songs say a lady lives beneath it, keeping a blade for the rightful king."),
                say("monk", "The rebels laugh at that song. They also never go near the lake.")]
+S["n_general"] = [say("general", "Bedivere. I lead what's left of the old guard. Which is mostly farmers with spears."),
+                  say("general", "If you're headed north, go carefully. If you come back, come back with good news.")]
 S["n_north"] = [say("north", "North gate. Past here it's the churchyard, then the moors, then the cliffs."),
                 say("north", "Fog on the moors hides them. They'll jump you from it. Keep your blade loose.")]
 
@@ -424,8 +428,42 @@ S["lake"] = [
     say("mordred", "...My hand won't open."),
     {"wait": 1.0}, {"turn": "mordred", "dir": "down"},
     say("mordred", "Fine. You want a war, sword? Then you chose the right hand."),
-    {"wait": 1.0}, {"fade": "out", "t": 2.0}, {"set": "ch1_done"},
-    {"caption": "End of Chapter 1.\nMore soon.", "t": 5.0},
+    {"wait": 1.0}, {"fade": "out", "t": 2.0}, {"hide": "mordred"},
+    {"place": "player", "at": [5, 6], "dir": "down"}, {"give": "player", "item": "blade"}, {"cam": "player"}, {"set": "lake_done"},
+    {"fade": "in", "t": 1.2},
+    say("player", "Merlin's off with his books again. And I've a sword the whole country will want to see."),
+    say("player", "Hollin kept the old banner flying for sixteen years. They should see it first."),
+    {"hint": "Take the goat path off the shore, then the road south to Hollin."}, {"save": True},
+]
+S["lake_out"] = [{"fade": "out", "t": 0.6}, {"map": "britannia", "at": [24, 17], "dir": "down"}, {"give": "player", "item": "blade"},
+                 {"fade": "in", "t": 0.8}, {"loc": "Cliffs of Gogmagog"}]
+S["n_north2"] = [
+    say("north2", "You're back! We saw the giant go over from the watchtower. Half the village cheered."),
+    say("north2", "Where's that sword of yours, the plain one?"),
+    say("player", "Lost with the giant. I came back with another."),
+    say("player", "My name is Arthur. Uther was my father. I am the true king of kings, and this is Excalibur."),
+    {"swing": "player"}, {"flash": 0.8, "col": "#fff2b0", "snd": "pop", "shake": 0.4},
+    {"caption": "Excalibur shines over Hollin.", "t": 2.0},
+    {"emote": "north2", "icon": "!"},
+    say("north2", "...The lake's sword. The song was true."),
+    say("north2", "Forgive me, my king. The general has to see this. Come, quickly."),
+    {"fade": "out", "t": 0.8}, {"place": "player", "at": [20, 153], "dir": "left"}, {"place": "north2", "at": [21, 154], "dir": "left"},
+    {"place": "general", "at": [17, 153], "dir": "right"}, {"cam": [19, 153]}, {"fade": "in", "t": 0.8},
+    say("north2", "General Bedivere. He carries the lake's blade. He says he's Uther's son."),
+    say("general", "Every year some farm boy says he's Uther's son. Show me."),
+    {"swing": "player"}, {"flash": 0.8, "col": "#fff2b0", "snd": "chime", "shake": 0.3}, {"wait": 0.6},
+    {"emote": "general", "icon": "!"},
+    say("general", "...I carried your father's banner at the last stand. I watched that light go into the lake with him."),
+    say("general", "Sixteen years I've waited for it to come back out. My sword is yours, Arthur. My king."),
+    say("player", "Then help me take back what's ours. Who sits on the throne now?"),
+    say("general", "Vortigern. The rebel lord. He calls himself king and wears your father's crown in Camelot."),
+    say("general", "His walls are strong, but his men are paid, not loyal. Show them that light and half will run."),
+    say("general", "We march at dawn. I'll take the outer gate with Hollin's spears. You cut through the town to the keep."),
+    say("player", "And the throne room is mine."),
+    say("general", "Rest first. Camelot won't fall to a tired king.", "happy"),
+    {"set": "ch1_plans"}, {"save": True},
+    {"fade": "out", "t": 1.5}, {"caption": "Dawn.\nHollin marches on Camelot.", "big": True, "t": 3.0},
+    {"goto": "camelot_start"},
 ]
 
 d = json.load(open("story.json"))
@@ -446,6 +484,7 @@ d["chars"].update({
     "lady": {"name": "Lady of the Lake", "col": "#a8c8e8", "glow": "#ffffff"},
     "scabbard": {"name": "", "col": "#7a5030", "kind": "scabbard"},
     "mordred": {"name": "???", "col": "#2a1a2a", "glow": "#ff3030"},
+    "general": {"name": "General Bedivere", "col": "#3a5a3a"},
 })
 d["maps"]["britannia"] = {"player": "arthur", "bg": "#1a2a1c", "amb": "wind", "tiles": tiles,
                           "npcs": npcs, "triggers": triggers, "regions": regions, "start": [24, 209]}
@@ -454,7 +493,8 @@ d["maps"]["lake"] = {"player": "arthur", "bg": "#20303a", "amb": "water", "regio
                          "merlin": {"at": [3, 6], "hidden": True}, "lady": {"at": [5, 3], "hidden": True},
                          "scabbard": {"at": [7, 6], "hidden": True}, "mordred": {"at": [9, 5], "hidden": True},
                          "clarent": {"at": [6, 4], "hidden": True}},
-                     "restart": [{"if": "!ch1_done", "scene": "lake"}]}
+                     "triggers": [{"at": [5, 7], "scene": "lake_out", "if": "lake_done"}],
+                     "restart": [{"if": "!lake_done", "scene": "lake"}]}
 d["chars"].update({
     "sexton": {"name": "Old Sexton", "col": "#5a5048"},
     "priest": {"name": "The Hollow Priest", "col": "#4a5068", "glow": "#b0c0ff"},
